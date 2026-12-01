@@ -10,7 +10,6 @@ import Vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 // Utilities
 import { defineConfig } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
-import * as fs from 'fs';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -91,10 +90,5 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    // TODO: swa proxy does not like ssl
-    // https: {
-    //   pfx: fs.readFileSync('localhost.pfx'),
-    //   passphrase: 'password'
-    // }
   },
 })
