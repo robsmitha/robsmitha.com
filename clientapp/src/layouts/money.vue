@@ -36,9 +36,10 @@
       </v-tabs>
     </nav>
     <router-view />
-  </v-main>
 
-  <DefaultFooter />
+    <!-- Inside v-main, which is padded for the drawer, so the drawer doesn't cover the footer's left edge -->
+    <DefaultFooter />
+  </v-main>
 
   <AssistantDrawer />
 </template>

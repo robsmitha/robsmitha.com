@@ -56,7 +56,7 @@ declare module 'vue-router/auto/routes' {
     '/oauth': RouteRecordInfo<'/oauth', '/oauth', Record<never, never>, Record<never, never>>,
     '/payoff': RouteRecordInfo<'/payoff', '/payoff', Record<never, never>, Record<never, never>>,
     '/plaid-oauth': RouteRecordInfo<'/plaid-oauth', '/plaid-oauth', Record<never, never>, Record<never, never>>,
-    '/plan/': RouteRecordInfo<'/plan/', '/plan', Record<never, never>, Record<never, never>>,
+    '/plan': RouteRecordInfo<'/plan', '/plan', Record<never, never>, Record<never, never>>,
     '/products': RouteRecordInfo<'/products', '/products', Record<never, never>, Record<never, never>>,
     '/repo': RouteRecordInfo<'/repo', '/repo', Record<never, never>, Record<never, never>>,
     '/saved-bills': RouteRecordInfo<'/saved-bills', '/saved-bills', Record<never, never>, Record<never, never>>,
