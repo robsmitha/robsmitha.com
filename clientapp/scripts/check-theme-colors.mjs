@@ -20,7 +20,7 @@ const checked = [
   'src/pages/dashboard.vue',
   'src/pages/goals.vue',
   'src/pages/payoff.vue',
-  'src/pages/plan',
+  'src/pages/plan.vue',
   'src/components/Plan',
   'src/layouts/money.vue',
   'src/composables/usePlaidLink.ts',

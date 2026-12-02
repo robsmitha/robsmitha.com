@@ -60,6 +60,10 @@ meta:
 
                 <PlanAsk page="plan-debt" placeholder="Change it in plain words: “make Dec 17 $2,000”" :examples="stepOneExamples" :merge="merge" ref="askOne" @applied="reloadKeepingEdits" />
 
+                <v-alert v-if="neverPaid.length" type="error" variant="tonal" density="compact">
+                    At these payments, {{ neverPaid.map(d => d.name).join(' and ') }} {{ neverPaid.length === 1 ? 'never gets' : 'never get' }} paid off:
+                    what goes to {{ neverPaid.length === 1 ? 'it' : 'them' }} doesn’t cover the interest. Give {{ neverPaid.length === 1 ? 'it' : 'each one' }} a payment below.
+                </v-alert>
                 <v-alert v-for="w in warnings" :key="w" type="warning" variant="tonal" density="compact">{{ w }}</v-alert>
 
                 <!-- Debts paid on paydays -->
@@ -166,7 +170,8 @@ meta:
                     <v-text-field v-model.number="work.monthlyAmount" type="number" min="0" step="25" prefix="$" suffix="a month" density="compact" variant="outlined" hide-details class="f-amount" />
                 </div>
 
-                <p v-if="preview.totalInterest > 0" class="text-body-2 text-muted mb-0">Interest along the way: <strong class="font-mono">{{ money(preview.totalInterest) }}</strong>.</p>
+                <!-- A total is only meaningful for a plan that ends: one that never does runs out to the engine's 50-year limit -->
+                <p v-if="!preview.neverPaysOff && preview.totalInterest > 0" class="text-body-2 text-muted mb-0">Interest along the way: <strong class="font-mono">{{ money(preview.totalInterest) }}</strong>.</p>
             </section>
 
             <!-- Step 2 -->
@@ -396,7 +401,9 @@ function addPay () {
     work.value.pay = { incomeStreamId: null, name: 'Paycheck', frequency: 'Biweekly', nextPayday: today, takeHome: 0 }
 }
 
-const warnings = computed(() => preview.value?.warnings.filter(w => !w.startsWith('Add your paycheck')) ?? [])
+// The "never get paid off" warning is said above, naming the debts
+const warnings = computed(() => preview.value?.warnings.filter(w => !w.startsWith('Add your paycheck') && !w.includes('never get paid off')) ?? [])
+const neverPaid = computed(() => preview.value?.neverPaysOff ? preview.value.debts.filter(d => d.balance > 0 && !d.paidOffMonth && !d.clearedOn) : [])
 
 function longDate (iso: string) {
     return `${shortDate(iso)}, ${iso.slice(0, 4)}`
