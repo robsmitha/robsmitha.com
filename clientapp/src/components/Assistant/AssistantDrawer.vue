@@ -19,12 +19,36 @@
                         {{ store.usage.remainingToday }} of {{ store.usage.dailyLimit }} questions left today
                     </p>
                 </div>
-                <v-btn v-if="store.messages.length" icon="mdi-square-edit-outline" variant="text" aria-label="New conversation" :disabled="store.sending || !!store.busyActionId" @click="store.newConversation()" />
+                <v-btn icon="mdi-history" variant="text" :aria-label="showHistory ? 'Back to the conversation' : 'Earlier conversations'" :aria-pressed="showHistory" @click="toggleHistory" />
+                <v-btn v-if="store.messages.length" icon="mdi-square-edit-outline" variant="text" aria-label="New conversation" :disabled="store.sending || !!store.busyActionId" @click="store.newConversation(); showHistory = false" />
                 <v-btn icon="mdi-close" variant="text" aria-label="Close assistant" @click="store.toggle(false)" />
             </header>
 
             <div ref="scroller" class="flex-grow-1 body px-5 py-5">
-                <template v-if="!store.messages.length">
+                <!-- Earlier conversations, kept only when the person switched history on (docs/agent-first-plan.md §12) -->
+                <section v-if="showHistory" aria-label="Earlier conversations">
+                    <h3 class="text-h6 font-weight-bold text-high-emphasis mb-1">Earlier conversations</h3>
+                    <v-switch
+                        :model-value="store.keepsHistory" color="primary" density="compact" hide-details inset class="mb-1"
+                        label="Keep my history" @update:model-value="(v: boolean | null) => store.setKeepHistory(!!v)"
+                    />
+                    <p class="text-caption text-subtle mb-4">
+                        {{ store.keepsHistory ? 'Questions and answers are kept for 12 months so you can come back to them. Only you can see them.' : 'Off: conversations end when you close or refresh the page.' }}
+                    </p>
+                    <v-skeleton-loader v-if="store.conversations === null" type="list-item-two-line@3" />
+                    <p v-else-if="!store.conversations.length" class="text-body-2 text-subtle">Nothing kept yet.</p>
+                    <ul v-else class="history d-flex flex-column ga-2">
+                        <li v-for="c in store.conversations" :key="c.id" class="d-flex align-center ga-1">
+                            <button type="button" class="suggestion flex-grow-1 min-width-0" @click="openConversation(c.id)">
+                                <span class="d-block text-body-2 text-high-emphasis text-truncate">{{ c.title }}</span>
+                                <span class="d-block font-mono text-caption text-subtle">{{ c.surface === 'planner' ? 'Plan' : 'Assistant' }} · {{ when(c.lastAt) }} · {{ c.exchanges }} {{ c.exchanges === 1 ? 'question' : 'questions' }}</span>
+                            </button>
+                            <v-btn icon="mdi-delete-outline" size="small" variant="text" :aria-label="'Delete ' + c.title" @click="store.deleteConversation(c.id)" />
+                        </li>
+                    </ul>
+                </section>
+
+                <template v-else-if="!store.messages.length">
                     <h3 class="text-h6 font-weight-bold text-high-emphasis mb-1">Ask about your money</h3>
                     <p class="text-body-2 text-muted mb-6">
                         Plain questions about your spending, budget, bills, goals and debt. Answers come from your linked accounts, with links to the transactions behind them.
@@ -86,7 +110,10 @@
                         aria-label="Send" :disabled="!draft.trim() || store.sending || store.outOfQuestions"
                     />
                 </div>
-                <p class="text-caption text-subtle text-center mt-2 mb-0">Reads only your linked accounts. Changes happen only when you confirm them. Not financial advice.</p>
+                <p class="text-caption text-subtle text-center mt-2 mb-0">
+                    Reads only your linked accounts. Changes happen only when you confirm them.
+                    <router-link :to="planLink" class="text-primary" @click="store.toggle(false)">Plan something bigger</router-link>
+                </p>
             </form>
         </div>
 
@@ -98,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useAssistantStore } from '@/store/assistant'
@@ -110,6 +137,22 @@ const route = useRoute()
 const { smAndDown, width } = useDisplay()
 
 const draft = ref('')
+const showHistory = ref(false)
+
+/** A request too big for the drawer goes to Plan, with what's typed so far filled in */
+const planLink = computed(() => draft.value.trim() ? { path: '/plan', query: { q: draft.value.trim() } } : '/plan')
+
+function toggleHistory () {
+    showHistory.value = !showHistory.value
+    if (showHistory.value) store.fetchConversations()
+}
+
+async function openConversation (id: string) {
+    await store.openConversation(id)
+    showHistory.value = false
+}
+
+const when = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const scroller = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
@@ -316,6 +359,12 @@ watch(() => store.open, open => { if (open) nextTick(() => input.value?.focus())
 
 .send {
     margin-bottom: 2px;
+}
+
+.history {
+    list-style: none;
+    padding: 0;
+    margin: 0;
 }
 
 .sr-only {

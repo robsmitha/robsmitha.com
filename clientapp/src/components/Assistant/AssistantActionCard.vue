@@ -136,13 +136,13 @@ function run (v: 'confirm' | 'cancel' | 'undo') {
     else emit('undo')
 }
 
-const icon = computed(() => ({
+const icon = computed(() => (({
     Recategorize: 'mdi-tag-outline',
     SetTreatment: 'mdi-swap-horizontal',
     Rule: 'mdi-auto-fix',
     Target: 'mdi-target',
     Category: 'mdi-shape-outline',
-}[props.action.kind] ?? 'mdi-pencil-outline'))
+} as Record<string, string>)[props.action.kind] ?? 'mdi-pencil-outline'))
 
 const quiet = computed(() => {
     switch (props.action.status) {

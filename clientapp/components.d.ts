@@ -33,6 +33,7 @@ declare module 'vue' {
     DebtBalanceChart: typeof import('./src/components/Financial/DebtBalanceChart.vue')['default']
     DebtDialog: typeof import('./src/components/Financial/DebtDialog.vue')['default']
     Devicon: typeof import('./src/components/_helpers/Devicons/Devicon.vue')['default']
+    DraftPanel: typeof import('./src/components/Plan/DraftPanel.vue')['default']
     ErrorMessage: typeof import('./src/components/_helpers/ErrorMessage.vue')['default']
     Experience: typeof import('./src/components/Home/Experience.vue')['default']
     Features: typeof import('./src/components/Features.vue')['default']
@@ -50,6 +51,8 @@ declare module 'vue' {
     PageHero: typeof import('./src/components/_helpers/PageHero.vue')['default']
     PageTabs: typeof import('./src/components/_helpers/PageTabs.vue')['default']
     PaychecksDialog: typeof import('./src/components/Financial/PaychecksDialog.vue')['default']
+    PlannerReplyView: typeof import('./src/components/Plan/PlannerReplyView.vue')['default']
+    PlanWorkspace: typeof import('./src/components/Plan/PlanWorkspace.vue')['default']
     ProductList: typeof import('./src/components/Merchant/ProductList.vue')['default']
     RepoItem: typeof import('./src/components/_helpers/RepoItem.vue')['default']
     Repos: typeof import('./src/components/Home/Repos.vue')['default']
@@ -70,6 +73,7 @@ declare module 'vue' {
     TransactionDetail: typeof import('./src/components/Financial/TransactionDetail.vue')['default']
     UnDraw: typeof import('./src/components/_helpers/UnDraw/UnDraw.vue')['default']
     UserList: typeof import('./src/components/Merchant/UserList.vue')['default']
+    ViewBlocks: typeof import('./src/components/Plan/ViewBlocks.vue')['default']
     ViewProduct: typeof import('./src/components/Merchant/ViewProduct.vue')['default']
   }
 }

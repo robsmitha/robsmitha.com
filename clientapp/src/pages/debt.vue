@@ -36,6 +36,11 @@
                 Enter the APR and minimum for {{ needDetails.map(x => x.name).join(', ') }}. Until then the plan uses a guess for the minimum and 0% interest.
             </v-alert>
             <v-alert v-for="w in d.selected.warnings" :key="w" type="warning" variant="tonal" density="compact">{{ w }}</v-alert>
+            <!-- The one change to this page (docs/agent-first-plan.md §1): it can't show everything the planner sets -->
+            <v-alert v-if="d.hasPlannerSettings" type="info" variant="tonal" density="compact" icon="mdi-chart-timeline-variant">
+                This plan has payments on specific days, start months or deadlines, which this page doesn’t show. The numbers here include them.
+                <router-link to="/plan/debt" class="text-primary font-weight-bold">Edit them on the payoff planner</router-link>
+            </v-alert>
 
             <!-- Debts -->
             <section class="card">

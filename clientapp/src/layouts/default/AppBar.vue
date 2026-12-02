@@ -306,6 +306,9 @@ const adminLinks = [
   { title: 'Budget', description: 'Monthly targets and pace', icon: 'mdi-wallet-outline', to: '/budget', color: 'violet' },
   { title: 'Debt', description: 'Payoff roadmap', icon: 'mdi-credit-card-clock-outline', to: '/debt', color: 'orange' },
   { title: 'Goals', description: 'Savings for known bills', icon: 'mdi-piggy-bank-outline', to: '/goals', color: 'green' },
+  { title: 'Plan', description: 'Say what you want; get a draft', icon: 'mdi-star-four-points-outline', to: '/plan', color: 'primary' },
+  { title: 'Cards', description: 'Did my debt go down?', icon: 'mdi-credit-card-outline', to: '/cards', color: 'orange' },
+  { title: 'Views', description: 'Dashboards on request', icon: 'mdi-view-dashboard-outline', to: '/views', color: 'info' },
 ]
 
 const savedBillsDescription = computed(() => {

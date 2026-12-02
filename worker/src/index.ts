@@ -1,9 +1,15 @@
-import { createSiteWorker, serveAppShell } from '@robsmitha/site-edge'
+import { createSiteWorker, forwardToElysian, serveAppShell } from '@robsmitha/site-edge'
 
 // This Worker serves one tenant, and says so itself. The browser never chooses.
-const site = createSiteWorker({ tenant: 'robsmitha' })
+const TENANT = 'robsmitha'
+const site = createSiteWorker({ tenant: TENANT })
 
 type Env = Parameters<typeof site.fetch>[1]
+
+// A plan request runs several model calls and may take up to 85 seconds on the backend
+// (Elysian's Planner__TotalSeconds), longer than the 60 seconds other calls get. docs/agent-first-plan.md §4.
+const SLOW_API = new Set(['/api/AskPlanner'])
+const SLOW_API_TIMEOUT_MS = 95_000
 
 // Files that exist are answered by static assets and never reach this code. What does: /api/*, and any path
 // with no file behind it.
@@ -19,6 +25,14 @@ export default {
 
     // The API, Plaid's webhook included (/api/PlaidWebhook): forwarded with the body and headers untouched,
     // because Plaid's signature is over the exact bytes it sent
+    if (SLOW_API.has(url.pathname)) {
+      return forwardToElysian(request, {
+        origin: env.ELYSIAN_ORIGIN ?? '',
+        credential: env.ELYSIAN_EDGE_CREDENTIAL ?? '',
+        tenant: TENANT,
+        timeoutMs: SLOW_API_TIMEOUT_MS,
+      })
+    }
     if (url.pathname.startsWith('/api/')) {
       return site.fetch(request, env)
     }
