@@ -1,3 +1,8 @@
+<route lang="yaml">
+meta:
+  layout: money
+</route>
+
 <template>
     <v-breadcrumbs :items="breadcrumbs" class="px-4 pt-4 font-mono text-caption"></v-breadcrumbs>
 

@@ -42,7 +42,11 @@ export type AssistantDraft = {
   undoUntil: string | null
   result: string | null
   refresh: string[]
+  /** The budget targets the draft sets, by month and category */
+  targets?: DraftTarget[] | null
 }
+
+export type DraftTarget = { year: number, month: number, categoryId: number, name: string, amount: number }
 
 export type DraftResult = { outcome: 'done' | 'stale' | 'cancelled' | 'undone', message: string, draft: AssistantDraft }
 
