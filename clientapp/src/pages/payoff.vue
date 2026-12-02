@@ -178,7 +178,7 @@ const summary = computed(() => {
     const v = p.value
     if (!v || !plan.value?.hasPlan) return 'What goes to each debt on each payday, and what each paycheck leaves you to spend.'
     const parts = v.debts.map(d => `${d.name} ${d.clearedOn ? `is clear on ${dayDate(d.clearedOn)}` : d.paidOffMonth ? `is paid off in ${monthLabel(d.paidOffMonth.slice(0, 7))}` : 'isn’t paid off yet at this plan'}`)
-    return `${parts.join('; ')}.${v.totalInterest > 0 ? ` About ${target(Math.round(v.totalInterest))} in interest along the way.` : ''}`
+    return `${parts.join('; ')}.${!v.neverPaysOff && v.totalInterest > 0 ? ` About ${target(Math.round(v.totalInterest))} in interest along the way.` : ''}`
 })
 
 function howPaid (d: PaycheckDebt) {
