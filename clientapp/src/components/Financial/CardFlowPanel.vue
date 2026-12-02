@@ -1,36 +1,38 @@
+<!-- "Did my debt go down?" for one month: where card payments went, and each card's job. Was the /cards page;
+     it lives on the Payoff plan page now (docs/paycheck-plan.md D6). -->
 <template>
-    <v-breadcrumbs :items="breadcrumbs" class="px-4 pt-4 font-mono text-caption"></v-breadcrumbs>
+    <section aria-labelledby="flow-title" class="d-flex flex-column ga-4">
+        <header class="d-flex flex-wrap align-end justify-space-between ga-3">
+            <div class="intro">
+                <h2 id="flow-title" class="text-h6 font-weight-bold text-high-emphasis mb-1">Did my debt go down?</h2>
+                <p class="text-body-2 text-muted mb-0">
+                    Card payments aren’t spending: the purchases were counted when you made them. Each payment covers that month’s new charges and
+                    interest first. Only what’s left comes off the debt.
+                </p>
+            </div>
+            <div class="d-flex align-center ga-2">
+                <v-btn icon="mdi-chevron-left" size="small" variant="outlined" aria-label="Previous month" @click="step(-1)" />
+                <span class="font-mono text-body-1 font-weight-bold month">{{ month ? monthLabel(month) : 'This month' }}</span>
+                <v-btn icon="mdi-chevron-right" size="small" variant="outlined" aria-label="Next month" :disabled="!month || month >= thisMonth" @click="step(1)" />
+            </div>
+        </header>
 
-    <PageHero eyebrow="> finance / cards" tone="navy" art="arcs" compact>
-        <h1 class="hero-title font-weight-bold mb-2">Did my debt go down?</h1>
-        <p class="text-body-2 hero-label mb-0">
-            Card payments aren’t spending: the purchases were counted when you made them. Each payment covers that month’s new charges and interest first.
-            Only what’s left reduces the debt.
-        </p>
-        <div class="d-flex flex-wrap align-center ga-2 mt-5">
-            <v-btn icon="mdi-chevron-left" size="small" variant="outlined" color="hero-ink" aria-label="Previous month" @click="step(-1)" />
-            <span class="font-mono text-body-1 font-weight-bold month">{{ month ? monthLabel(month) : 'This month' }}</span>
-            <v-btn icon="mdi-chevron-right" size="small" variant="outlined" color="hero-ink" aria-label="Next month" :disabled="!month || month >= thisMonth" @click="step(1)" />
-        </div>
-    </PageHero>
-
-    <v-container class="body py-6">
-        <v-alert v-if="error" type="warning" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
+        <v-alert v-if="error" type="warning" variant="tonal" density="compact">{{ error }}</v-alert>
         <v-skeleton-loader v-if="!f && loading" type="card, table" />
 
-        <div v-else-if="f" class="d-flex flex-column ga-6">
+        <template v-else-if="f">
             <p v-if="!f.cards.length" class="text-body-2 text-subtle">No credit cards are linked. Link one on the <router-link to="/accounts" class="text-primary">Accounts</router-link> page.</p>
 
             <template v-else>
                 <!-- Where the money paid to cards went -->
-                <section class="card pa-5 d-flex flex-column ga-4">
-                    <h2 class="text-h6 font-weight-bold text-high-emphasis mb-0">
+                <div class="card pa-5 d-flex flex-column ga-4">
+                    <h3 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">
                         You paid {{ money(f.totals.paid) }}<template v-if="f.isPartial"> so far</template>.
                         <template v-if="f.totals.paid > 0">
                             <span v-if="f.totals.paydown > 0">{{ money(f.totals.paydown) }} of it came off the debt.</span>
                             <span v-else class="text-error">The debt went up {{ money(-f.totals.paydown) }}.</span>
                         </template>
-                    </h2>
+                    </h3>
                     <div v-if="split.total > 0" class="bar" role="img" :aria-label="split.label">
                         <span class="seg seg--charges" :style="{ flexGrow: split.charges }" />
                         <span class="seg seg--interest" :style="{ flexGrow: split.interest }" />
@@ -44,12 +46,12 @@
                     <p v-if="f.totals.transferredIn" class="text-caption text-subtle mb-0">
                         {{ money(f.totals.transferredIn) }} moved between your cards (a balance transfer, say). That isn’t a payment, so it’s left out.
                     </p>
-                </section>
+                </div>
 
                 <!-- Each card -->
-                <section class="card">
+                <div class="card">
                     <header class="px-5 py-3 head">
-                        <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">Each card</h2>
+                        <h3 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">Each card</h3>
                         <p class="text-caption text-subtle mb-0">Give each card one job. A pay-in-full card gets back to $0 every statement; a paying-down card takes no new charges.</p>
                     </header>
                     <div class="scroll">
@@ -85,14 +87,12 @@
                             </tbody>
                         </table>
                     </div>
-                </section>
+                </div>
 
                 <!-- Earlier months -->
-                <section v-if="f.history.length" class="card">
-                    <header class="px-5 py-3 head">
-                        <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">Month by month</h2>
-                        <p class="text-caption text-subtle mb-0">Paid is what came from outside the cards. Paydown is what was left after new charges and interest.</p>
-                    </header>
+                <details v-if="f.history.length" class="card">
+                    <summary class="px-5 py-3 text-subtitle-1 font-weight-bold text-high-emphasis">Month by month</summary>
+                    <p class="text-caption text-subtle px-5 mb-2">Paid is what came from outside the cards. Paydown is what was left after new charges and interest.</p>
                     <div class="scroll">
                         <table class="table text-body-2">
                             <thead class="font-mono text-caption text-subtle">
@@ -109,15 +109,14 @@
                             </tbody>
                         </table>
                     </div>
-                </section>
+                </details>
 
                 <p class="text-caption text-subtle mb-0">
                     Posted transactions only, as of the last bank sync{{ f.asOf ? ` (${new Date(f.asOf).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : '' }}.
-                    Want a plan for it? <router-link :to="{ path: '/plan', query: { q: 'Did my debt go down this month, and what would make it go down faster?' } }" class="text-primary">Ask on Plan</router-link>.
                 </p>
             </template>
-        </div>
-    </v-container>
+        </template>
+    </section>
 </template>
 
 <script lang="ts" setup>
@@ -125,12 +124,6 @@ import { computed, onMounted, ref } from 'vue'
 import cardsService, { type CardFlow, type CardJob } from '@/services/cards.service'
 import { localToday } from '@/services/budget.service'
 import { money, monthLabel } from '@/composables/budgetFormat'
-
-const breadcrumbs = [
-    { title: 'HOME', disabled: false, to: '/' },
-    { title: 'PLAN', disabled: false, to: '/plan' },
-    { title: 'CARDS', disabled: true },
-]
 
 const thisMonth = localToday().slice(0, 7)
 const month = ref<string | null>(null)
@@ -199,8 +192,8 @@ const changeClass = (n: number) => Math.abs(n) < 0.5 ? 'text-muted' : n < 0 ? 't
 </script>
 
 <style scoped>
-.body {
-    max-width: 1200px;
+.intro {
+    max-width: 720px;
 }
 
 .card {
@@ -211,6 +204,10 @@ const changeClass = (n: number) => Math.abs(n) < 0.5 ? 'text-muted' : n < 0 ? 't
 
 .head {
     border-bottom: 1px solid rgb(var(--v-theme-border));
+}
+
+summary {
+    cursor: pointer;
 }
 
 .bar {
@@ -281,14 +278,5 @@ const changeClass = (n: number) => Math.abs(n) < 0.5 ? 'text-muted' : n < 0 ? 't
 .month {
     min-width: 150px;
     text-align: center;
-}
-
-.hero-title {
-    font-size: clamp(1.6rem, 1.5vw + 1rem, 2.2rem);
-    line-height: 1.1;
-}
-
-.hero-label {
-    opacity: 0.72;
 }
 </style>

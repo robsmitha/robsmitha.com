@@ -300,15 +300,8 @@ const isMobile = computed(() => mobile.value)
 const adminLinks = [
   { title: 'Users', description: 'Access control and permissions', icon: 'mdi-account-group-outline', to: '/users', color: 'info' },
   { title: 'Products', description: 'Merchant catalog', icon: 'mdi-tag-multiple-outline', to: '/products', color: 'violet' },
-  { title: 'Accounts', description: 'Linked banks and sync status', icon: 'mdi-bank-outline', to: '/accounts', color: 'green' },
-  { title: 'Transactions', description: 'Categories, rules and splits', icon: 'mdi-swap-horizontal', to: '/transactions', color: 'amber' },
-  { title: 'Dashboard', description: 'Safe to spend, paychecks, bills', icon: 'mdi-view-dashboard-outline', to: '/dashboard', color: 'primary' },
-  { title: 'Budget', description: 'Monthly targets and pace', icon: 'mdi-wallet-outline', to: '/budget', color: 'violet' },
-  { title: 'Debt', description: 'Payoff roadmap', icon: 'mdi-credit-card-clock-outline', to: '/debt', color: 'orange' },
-  { title: 'Goals', description: 'Savings for known bills', icon: 'mdi-piggy-bank-outline', to: '/goals', color: 'green' },
-  { title: 'Plan', description: 'Say what you want; get a draft', icon: 'mdi-star-four-points-outline', to: '/plan', color: 'primary' },
-  { title: 'Cards', description: 'Did my debt go down?', icon: 'mdi-credit-card-outline', to: '/cards', color: 'orange' },
-  { title: 'Views', description: 'Dashboards on request', icon: 'mdi-view-dashboard-outline', to: '/views', color: 'info' },
+  // The money pages have their own drawer (layouts/money.vue)
+  { title: 'Money', description: 'Budget, transactions and your payoff plan', icon: 'mdi-wallet-outline', to: '/budget', color: 'primary' },
 ]
 
 const savedBillsDescription = computed(() => {

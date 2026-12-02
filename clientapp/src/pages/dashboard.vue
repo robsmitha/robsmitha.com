@@ -1,3 +1,8 @@
+<route lang="yaml">
+meta:
+  layout: money
+</route>
+
 <template>
     <ConnectionBanner />
     <v-breadcrumbs :items="breadcrumbs" class="px-4 pt-4 font-mono text-caption"></v-breadcrumbs>
@@ -152,14 +157,6 @@
                     </p>
                 </section>
 
-                <!-- Views pinned on the Views page (docs/agent-first-plan.md §8); nothing shows until one is pinned -->
-                <section v-if="pinnedViews.length" class="card pa-5" aria-label="Pinned views">
-                    <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-2">Pinned views</h2>
-                    <div class="d-flex flex-wrap ga-2">
-                        <v-btn v-for="v in pinnedViews" :key="v.id" :to="`/views/${v.id}`" size="small" variant="outlined" rounded="pill" class="text-none" prepend-icon="mdi-pin">{{ v.title }}</v-btn>
-                    </div>
-                </section>
-
                 <section v-if="debt.data && debt.data.debts.some(x => x.isActive && x.balance > 0)" class="card pa-5">
                     <div class="d-flex align-center justify-space-between mb-2">
                         <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis">Debt plan</h2>
@@ -169,9 +166,9 @@
                     <p v-if="debt.data.plan" class="text-caption text-subtle mb-0">
                         Debt-free <span class="text-high-emphasis">{{ debtFree }}</span> · {{ debt.data.plan.strategy.toLowerCase() }} · {{ target(debt.data.plan.monthlyAmount) }}/mo
                     </p>
-                    <p v-else class="text-caption text-subtle mb-0">No plan yet. Choose a monthly amount to see your debt-free date.</p>
-                    <v-btn variant="text" color="primary" size="small" class="text-none px-0 mt-2" append-icon="mdi-arrow-right" to="/debt">
-                        {{ debt.data.plan ? 'See the roadmap' : 'Make a plan' }}
+                    <p v-else class="text-caption text-subtle mb-0">No plan yet. Build one to see your debt-free date.</p>
+                    <v-btn variant="text" color="primary" size="small" class="text-none px-0 mt-2" append-icon="mdi-arrow-right" :to="debt.data.plan ? '/payoff' : '/plan'">
+                        {{ debt.data.plan ? 'See your payoff plan' : 'Build a plan' }}
                     </v-btn>
                 </section>
 
@@ -201,14 +198,11 @@ import { computed, onMounted, ref } from 'vue'
 import { useBudgetStore } from '@/store/budget'
 import { useDebtStore } from '@/store/debt'
 import { useGoalsStore } from '@/store/goals'
-import { usePlannerStore } from '@/store/planner'
 import type { BudgetLine } from '@/services/budget.service'
 import { dayDate, fillColor, goalChip, money, monthLabel, monthName, shortDate, statusChip, target } from '@/composables/budgetFormat'
 
 const store = useBudgetStore()
 const debt = useDebtStore()
-const planner = usePlannerStore()
-const pinnedViews = computed(() => planner.views.filter(v => v.pinned))
 const goals = useGoalsStore()
 const paychecksOpen = ref(false)
 
@@ -218,7 +212,6 @@ const breadcrumbs = [
 ]
 
 onMounted(() => {
-    planner.fetchViews()
     // The dashboard is always this month
     const now = new Date()
     store.go(now.getFullYear(), now.getMonth() + 1)
@@ -272,7 +265,7 @@ const addsUp = computed(() => {
     const rows: { label: string, value: string, icon: string, width: number, income?: boolean, chip?: string, to?: string }[] = [
         { label: 'Income this month', value: money(d.income.total), icon: 'mdi-cash-plus', width: 100, income: true, chip: d.income.paydays ? `${d.income.paydays} payday${d.income.paydays === 1 ? '' : 's'}` : undefined },
     ]
-    if (d.committedDebt) rows.push({ label: 'Debt payoff plan', value: money(-d.committedDebt), icon: 'mdi-credit-card-clock-outline', width: width(d.committedDebt), to: '/debt' })
+    if (d.committedDebt) rows.push({ label: 'Debt payoff plan', value: money(-d.committedDebt), icon: 'mdi-credit-card-clock-outline', width: width(d.committedDebt), to: '/payoff' })
     if (d.committedGoals) rows.push({ label: 'Savings goals', value: money(-d.committedGoals), icon: 'mdi-piggy-bank-outline', width: width(d.committedGoals), to: '/goals' })
     rows.push({ label: 'Spent so far', value: money(-d.spent), icon: 'mdi-cart-outline', width: width(d.spent), to: '/transactions' })
     return rows
