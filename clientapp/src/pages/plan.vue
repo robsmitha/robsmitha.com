@@ -40,14 +40,13 @@ meta:
                     <h2 id="pay-title" class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">Your paycheck</h2>
                     <span v-if="plan?.payIsGuess" class="text-caption text-warning">Found from your deposits. Check it’s right.</span>
                 </div>
-                <p v-if="!work.pay" class="text-body-2 text-muted mb-0">No paycheck found yet. Enter yours to see the plan paycheck by paycheck.</p>
+                <p v-if="!payReady" class="text-body-2 text-muted mb-0">Enter your paycheck. The plan is laid out on your paydays, so step 1 needs them to show a row for each one.</p>
                 <div v-if="work.pay" class="pay d-flex flex-wrap ga-3">
                     <v-text-field v-model="work.pay.name" label="Paid by" density="compact" variant="outlined" hide-details class="f-name" />
                     <v-select v-model="work.pay.frequency" :items="frequencies" label="How often" density="compact" variant="outlined" hide-details class="f-freq" />
                     <v-text-field v-model="work.pay.nextPayday" type="date" label="A payday" density="compact" variant="outlined" hide-details class="f-date" />
                     <v-text-field v-model.number="work.pay.takeHome" type="number" min="0" step="50" prefix="$" label="Take-home each time" density="compact" variant="outlined" hide-details class="f-amount" />
                 </div>
-                <v-btn v-else variant="outlined" color="primary" class="text-none align-self-start" prepend-icon="mdi-plus" @click="addPay">Add your paycheck</v-btn>
             </section>
 
             <!-- Step 1 -->
@@ -69,10 +68,11 @@ meta:
                 <!-- Debts paid on paydays -->
                 <div v-if="paydayDebts.length" class="card">
                     <header class="px-5 py-3 head d-flex flex-wrap align-center justify-space-between ga-2">
-                        <h3 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">Paid on paydays: {{ paydayDebts.map(d => d.name).join(', ') }}</h3>
-                        <span class="text-caption text-subtle">Change any amount. Leave one empty for no payment that day.</span>
+                        <h3 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">What you’ll pay on each payday</h3>
+                        <span class="text-caption text-subtle">Type an amount for any payday, like $2,500, then $1,000, then $2,500. Leave one empty to skip that day.</span>
                     </header>
-                    <div class="scroll">
+                    <p v-if="!payoffRows.length" class="text-body-2 text-muted px-5 py-4 mb-0">Enter your paycheck above to get a row for each payday.</p>
+                    <div v-else class="scroll">
                         <table class="table text-body-2">
                             <thead class="font-mono text-caption text-subtle">
                                 <tr>
@@ -166,7 +166,10 @@ meta:
 
                 <!-- Debts that share the plan's monthly amount -->
                 <div v-if="sharedDebts.length" class="card pa-5 d-flex flex-wrap align-center ga-3">
-                    <span class="text-body-2 flex-grow-1">Each month for {{ sharedDebts.map(d => d.name).join(', ') }}, highest rate first</span>
+                    <span class="text-body-2 flex-grow-1">
+                        Plus each month, on top of any payday payments, for {{ sharedDebts.map(d => d.name).join(', ') }}, highest rate first.
+                        Leave it at $0 to pay only on paydays.
+                    </span>
                     <v-text-field v-model.number="work.monthlyAmount" type="number" min="0" step="25" prefix="$" suffix="a month" density="compact" variant="outlined" hide-details class="f-amount" />
                 </div>
 
@@ -294,9 +297,17 @@ async function load () {
     }
     error.value = null
     plan.value = response.data as PaycheckPlan
+    // No paycheck found: an empty one to fill in, so the form is there from the start
+    plan.value.saved.pay ??= { incomeStreamId: null, name: 'Paycheck', frequency: 'Biweekly', nextPayday: '', takeHome: 0 }
     work.value = clone(plan.value.saved)
     preview.value = plan.value.preview
 }
+
+/** A paycheck the server can lay paydays on: a date and an amount */
+const payReady = computed(() => !!work.value?.pay && !!work.value.pay.nextPayday && work.value.pay.takeHome > 0)
+
+/** What goes to the server: a paycheck still being filled in isn't sent */
+const sendable = () => work.value && ({ ...work.value, pay: payReady.value ? work.value.pay : null })
 
 onMounted(async () => {
     await load()
@@ -322,7 +333,7 @@ async function refresh () {
     if (!work.value) return
     const mine = ++seq
     previewing.value = true
-    const response = await paycheckPlanService.preview(work.value)
+    const response = await paycheckPlanService.preview(sendable()!)
     if (mine !== seq) return
     previewing.value = false
     if (!response.success || !response.data?.rows) {
@@ -344,16 +355,18 @@ function setSetting<K extends keyof PayoffSettings> (debtId: number, key: K, val
 
 const hasPayments = (debtId: number) => (work.value?.payments ?? []).some(p => p.debtId === debtId)
 
-/** Paid on set paydays: no monthly payment of its own and at least one payday payment (or nothing else to do) */
-const paydayDebts = computed(() => (preview.value?.debts ?? []).filter(d => settingsOf(d.debtId)?.plannedPayment == null && hasPayments(d.debtId)))
+/** Every debt without a monthly payment of its own gets an amount per payday, as in the mockup */
+const paydayDebts = computed(() => (preview.value?.debts ?? []).filter(d => settingsOf(d.debtId)?.plannedPayment == null))
 const monthlyDebts = computed(() => (preview.value?.debts ?? []).filter(d => settingsOf(d.debtId)?.plannedPayment != null))
-const sharedDebts = computed(() => (preview.value?.debts ?? []).filter(d => settingsOf(d.debtId)?.plannedPayment == null && !hasPayments(d.debtId)))
+/** The plan's shared monthly amount, shown while a debt has no payday payments or the amount isn't $0 */
+const sharedDebts = computed(() => paydayDebts.value.some(d => !hasPayments(d.debtId)) || (work.value?.monthlyAmount ?? 0) > 0 ? paydayDebts.value : [])
 
-/** The paydays step 1 shows: through the last payday payment and until those debts are clear, then any asked for */
+/** The paydays step 1 shows: the next six to start, else through the last payday payment and until those debts are clear */
 const payoffRows = computed(() => {
     const rows = preview.value?.rows ?? []
     if (!paydayDebts.value.length) return []
     const lastPayment = (work.value?.payments ?? []).map(p => p.date).sort().at(-1) ?? ''
+    if (!lastPayment) return rows.slice(0, 6 + morePaydays.value)
     const cleared = paydayDebts.value.map(d => d.clearedOn)
     const clearBy = cleared.every(c => c) ? cleared.sort().at(-1)! : ''
     const end = [lastPayment, clearBy].sort().at(-1) ?? ''
@@ -396,10 +409,6 @@ function payOnPaydays (debtId: number) {
     if (first && d && work.value?.payments) setPayment(debtId, first.date, Math.max(d.minimumPayment, 25))
 }
 
-function addPay () {
-    if (!work.value) return
-    work.value.pay = { incomeStreamId: null, name: 'Paycheck', frequency: 'Biweekly', nextPayday: today, takeHome: 0 }
-}
 
 // The "never get paid off" warning is said above, naming the debts
 const warnings = computed(() => preview.value?.warnings.filter(w => !w.startsWith('Add your paycheck') && !w.includes('never get paid off')) ?? [])
@@ -487,9 +496,13 @@ async function reloadKeepingEdits () {
 
 async function save () {
     if (!work.value) return
+    if (!payReady.value) {
+        saveError.value = 'Enter your paycheck first: a payday and your take-home amount.'
+        return
+    }
     saving.value = true
     saveError.value = null
-    const response = await paycheckPlanService.save(work.value)
+    const response = await paycheckPlanService.save(sendable()!)
     saving.value = false
     const outcome = response.data?.outcome
     if (!response.success || (outcome !== 'done' && outcome !== 'unchanged')) {
