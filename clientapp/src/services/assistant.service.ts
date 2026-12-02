@@ -23,6 +23,8 @@ export type AssistantUsage = {
   usedToday: number
   remainingToday: number
   resetsOn: string
+  /** "Keep my history" is on (docs/agent-first-plan.md §12) */
+  keepsHistory?: boolean
 }
 
 /** A transaction a proposal would change */
@@ -36,13 +38,14 @@ export type AssistantActionStatus = 'proposed' | 'confirmed' | 'cancelled' | 'ex
  */
 export type AssistantAction = {
   id: string
-  kind: 'Recategorize' | 'SetTreatment' | 'Rule' | 'Target' | 'Category'
+  kind: 'Recategorize' | 'SetTreatment' | 'Rule' | 'Target' | 'Category' | 'Debt' | 'DebtPayment' | 'DebtPlan' | 'CardJob' | 'Targets' | 'Watch'
   status: AssistantActionStatus
   title: string
   subtitle: string | null
   rows: AssistantActionRow[]
   moreRows: number
-  changes: { label: string, before: string, after: string }[]
+  /** note: why, in a few words, under a line on a plan page */
+  changes: { label: string, before: string, after: string, note?: string | null }[]
   facts: AssistantHighlight[]
   warnings: string[]
   ruleOffer: { label: string, ticked: boolean } | null
@@ -71,6 +74,8 @@ export type AssistantReply = {
   steps: string[]
   usage: AssistantUsage
   action: AssistantAction | null
+  /** The kept conversation this went to; null when history is off */
+  conversationId?: string | null
 }
 
 export type AssistantTurn = { role: 'user' | 'assistant', text: string }
@@ -80,6 +85,7 @@ export type AssistantAsk = {
   history: AssistantTurn[]
   page: string | null
   pageMonth: string | null
+  conversationId?: string | null
 }
 
 export default {

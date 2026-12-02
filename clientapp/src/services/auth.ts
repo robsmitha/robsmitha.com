@@ -49,6 +49,6 @@ export const reportUnauthorized = () => unauthorizedListener?.()
  * Pages only a signed-in person may open. The API protects the data whoever asks; this only decides whether
  * the app shows the page or sends the person to sign in first.
  */
-export const PROTECTED_PATHS = ['/saved-bills', '/dashboard', '/budget', '/debt', '/goals', '/accounts', '/transactions', '/users', '/products', '/plaid-oauth']
+export const PROTECTED_PATHS = ['/saved-bills', '/dashboard', '/budget', '/debt', '/goals', '/accounts', '/transactions', '/users', '/products', '/plaid-oauth', '/plan', '/cards', '/views']
 
 export const isProtected = (path: string) => PROTECTED_PATHS.some(p => path === p || path.startsWith(`${p}/`))

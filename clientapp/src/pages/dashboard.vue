@@ -152,6 +152,14 @@
                     </p>
                 </section>
 
+                <!-- Views pinned on the Views page (docs/agent-first-plan.md §8); nothing shows until one is pinned -->
+                <section v-if="pinnedViews.length" class="card pa-5" aria-label="Pinned views">
+                    <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-2">Pinned views</h2>
+                    <div class="d-flex flex-wrap ga-2">
+                        <v-btn v-for="v in pinnedViews" :key="v.id" :to="`/views/${v.id}`" size="small" variant="outlined" rounded="pill" class="text-none" prepend-icon="mdi-pin">{{ v.title }}</v-btn>
+                    </div>
+                </section>
+
                 <section v-if="debt.data && debt.data.debts.some(x => x.isActive && x.balance > 0)" class="card pa-5">
                     <div class="d-flex align-center justify-space-between mb-2">
                         <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis">Debt plan</h2>
@@ -193,11 +201,14 @@ import { computed, onMounted, ref } from 'vue'
 import { useBudgetStore } from '@/store/budget'
 import { useDebtStore } from '@/store/debt'
 import { useGoalsStore } from '@/store/goals'
+import { usePlannerStore } from '@/store/planner'
 import type { BudgetLine } from '@/services/budget.service'
 import { dayDate, fillColor, goalChip, money, monthLabel, monthName, shortDate, statusChip, target } from '@/composables/budgetFormat'
 
 const store = useBudgetStore()
 const debt = useDebtStore()
+const planner = usePlannerStore()
+const pinnedViews = computed(() => planner.views.filter(v => v.pinned))
 const goals = useGoalsStore()
 const paychecksOpen = ref(false)
 
@@ -207,6 +218,7 @@ const breadcrumbs = [
 ]
 
 onMounted(() => {
+    planner.fetchViews()
     // The dashboard is always this month
     const now = new Date()
     store.go(now.getFullYear(), now.getMonth() + 1)

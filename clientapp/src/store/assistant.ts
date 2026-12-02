@@ -1,5 +1,6 @@
-// The budget assistant drawer. The conversation lives only here, in memory: nothing about it is stored on the server,
-// and a refresh or signing out starts over (docs/assistant-plan.md §0, A4).
+// The budget assistant drawer. The conversation lives here, in memory, and a refresh starts over (docs/assistant-plan.md
+// §0, A4) — unless the person switched "Keep my history" on, when each exchange is also kept on the server and an
+// earlier conversation can be opened again (docs/agent-first-plan.md §12).
 import { defineStore } from 'pinia'
 import assistantService, {
   type AssistantAction,
@@ -10,6 +11,7 @@ import assistantService, {
 } from '@/services/assistant.service'
 import { useTransactionsStore } from '@/store/transactions'
 import { useBudgetStore } from '@/store/budget'
+import plannerService, { type ConversationSummary } from '@/services/planner.service'
 
 export type AssistantMessage =
   | { id: number, role: 'user', text: string }
@@ -32,6 +34,10 @@ type State = {
   notes: Record<string, ActionNote>
   /** What a confirm or undo did, for the snackbar */
   snack: string | null
+  /** The kept conversation this one continues, when history is on */
+  conversationId: string | null
+  /** Kept conversations, newest first, once they've been asked for */
+  conversations: ConversationSummary[] | null
 }
 
 /** Earlier exchanges sent with each question: enough for "and last month?", small enough to stay cheap */
@@ -52,10 +58,13 @@ export const useAssistantStore = defineStore('assistant', {
     busyActionId: null,
     notes: {},
     snack: null,
+    conversationId: null,
+    conversations: null,
   }),
   getters: {
     remaining: (state) => state.usage?.remainingToday ?? null,
     outOfQuestions: (state) => state.usage != null && state.usage.remainingToday <= 0,
+    keepsHistory: (state) => state.usage?.keepsHistory === true,
   },
   actions: {
     async fetchUsage () {
@@ -76,6 +85,41 @@ export const useAssistantStore = defineStore('assistant', {
       if (this.sending || this.busyActionId) return
       this.messages = []
       this.notes = {}
+      this.conversationId = null
+    },
+
+    async fetchConversations () {
+      const response = await plannerService.listHistory()
+      this.conversations = response.success && Array.isArray(response.data) ? response.data : []
+    },
+
+    /** An earlier conversation, as it was shown. Asking again continues it. Old proposal cards show how they ended. */
+    async openConversation (conversationId: string) {
+      if (this.sending || this.busyActionId) return
+      const response = await plannerService.getConversation(conversationId)
+      if (!response.success || !Array.isArray(response.data?.messages)) return
+      this.messages = []
+      this.notes = {}
+      this.conversationId = conversationId
+      for (const m of response.data.messages as { role: string, text: string, reply: AssistantReply | null }[]) {
+        if (m.role === 'user') this.messages.push({ id: nextId++, role: 'user', text: m.text })
+        else if (m.reply) {
+          // Old cards can't be confirmed from here: they've expired, been applied, or belong to a plan page
+          const action = m.reply.action ? { ...m.reply.action, canConfirm: false, canUndo: false } : null
+          this.messages.push({ id: nextId++, role: 'assistant', reply: { ...m.reply, action, followUps: m.reply.followUps ?? [], steps: m.reply.steps ?? [] } })
+        }
+      }
+    },
+
+    async deleteConversation (conversationId: string) {
+      await plannerService.deleteConversation(conversationId)
+      this.conversations = (this.conversations ?? []).filter(c => c.id !== conversationId)
+      if (this.conversationId === conversationId) this.conversationId = null
+    },
+
+    async setKeepHistory (keep: boolean) {
+      const response = await plannerService.setKeepHistory(keep)
+      if (response.success && this.usage) this.usage = { ...this.usage, keepsHistory: keep }
     },
 
     /** Swaps in the card's new state wherever it's shown */
@@ -154,13 +198,15 @@ export const useAssistantStore = defineStore('assistant', {
       const history = this.history()
       this.messages.push({ id: nextId++, role: 'user', text })
       this.sending = true
-      const response = await assistantService.ask({ question: text, history, page, pageMonth })
+      const response = await assistantService.ask({ question: text, history, page, pageMonth, conversationId: this.conversationId })
       this.sending = false
 
       if (response.success && typeof response.data?.answer === 'string') {
         const reply = response.data as AssistantReply
         this.messages.push({ id: nextId++, role: 'assistant', reply })
         this.usage = reply.usage
+        this.conversationId = reply.conversationId ?? this.conversationId
+        if (this.conversations && reply.conversationId) this.conversations = null
         return
       }
       if (response.statusCode === 429) {
