@@ -15,7 +15,7 @@ import 'highlight.js/lib/common';
 import hljsVuePlugin from '@highlightjs/vue-plugin'
 import { useThemeStore } from '../store/theme'
 import { useAuthStore } from '../store/auth'
-import { isProtected, onUnauthorized, sessionExpiredPath } from '../services/auth'
+import { auth, isProtected, onUnauthorized, sessionExpiredPath } from '../services/auth'
 
 // Types
 import type { App } from 'vue'
@@ -34,11 +34,13 @@ export function registerPlugins (app: App) {
   // The API answered 401 to someone the app believed was signed in: their session ran out while the page
   // was open. Show them as signed out, and take them off a page that is only for signed-in people.
   onUnauthorized(() => {
-    const auth = useAuthStore(pinia)
-    if (!auth.signedIn) {
+    const store = useAuthStore(pinia)
+    if (!store.signedIn) {
       return
     }
+    // Forget the sign-in in the helper too, so the next page load doesn't believe it again and repeat the 401s
     auth.expire()
+    store.expire()
 
     const route = router.currentRoute.value
     if (isProtected(route.path)) {
