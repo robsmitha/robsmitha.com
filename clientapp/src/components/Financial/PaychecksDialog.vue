@@ -8,7 +8,7 @@
                 </p>
 
                 <span class="label d-block mb-2">Paychecks</span>
-                <p v-if="!store.streams.length" class="text-body-2 text-subtle mb-4">None yet. Paychecks show up here once a few have arrived.</p>
+                <p v-if="!store.streams.length" class="text-body-2 text-subtle mb-4">None yet. They show up here once a few have arrived, or you can type yours in.</p>
                 <ul class="list mb-4">
                     <li v-for="s in store.streams" :key="s.incomeStreamId" class="py-3">
                         <template v-if="editing?.incomeStreamId === s.incomeStreamId">
@@ -52,6 +52,20 @@
                     </ul>
                 </template>
 
+                <form v-if="adding" class="mb-5" @submit.prevent="save(adding)">
+                    <div class="edit-grid">
+                        <v-text-field v-model="adding.name" label="Who pays you" density="compact" variant="outlined" hide-details />
+                        <v-text-field v-model.number="adding.expectedAmount" type="number" min="0" step="0.01" prefix="$" label="Take-home each time" density="compact" variant="outlined" hide-details />
+                        <v-select v-model="adding.frequency" :items="frequencies" label="How often" density="compact" variant="outlined" hide-details />
+                        <v-text-field v-model="adding.anchorDate" type="date" label="Any payday" density="compact" variant="outlined" hide-details />
+                    </div>
+                    <div class="d-flex ga-2 mt-3">
+                        <v-btn size="small" color="primary" variant="flat" type="submit" :loading="busy" :disabled="!adding.name || !adding.expectedAmount || !adding.anchorDate">Save</v-btn>
+                        <v-btn size="small" variant="text" @click="adding = null">Cancel</v-btn>
+                    </div>
+                </form>
+                <v-btn v-else size="small" variant="outlined" class="mb-5" prepend-icon="mdi-plus" @click="adding = { name: '', frequency: 'Biweekly', anchorDate: '' }">Type in a paycheck</v-btn>
+
                 <span class="label d-block mb-2">{{ monthTitle }}</span>
                 <v-checkbox v-model="useOverride" density="compact" hide-details color="primary" label="Type in this month’s income instead" />
                 <div v-if="useOverride" class="d-flex ga-2 mt-2">
@@ -79,6 +93,8 @@ defineEmits<{ close: [] }>()
 
 const store = useBudgetStore()
 const editing = ref<IncomeStream | null>(null)
+/** A paycheck typed in before any deposit has arrived */
+const adding = ref<Partial<IncomeStream> | null>(null)
 const busy = ref(false)
 const error = ref<string | null>(null)
 const useOverride = ref(false)
@@ -93,6 +109,7 @@ watch(() => props.open, open => {
     if (!open) return
     store.fetchStreams()
     editing.value = null
+    adding.value = null
     error.value = null
     useOverride.value = store.data?.income.override != null
     override.value = store.data?.income.override ?? store.data?.income.total ?? null
@@ -103,11 +120,12 @@ watch(useOverride, on => {
     if (!on && store.data?.income.override != null) saveOverride(null)
 })
 
-async function save (stream: IncomeStream) {
+async function save (stream: Partial<IncomeStream>) {
     busy.value = true
-    error.value = await store.saveStream(stream)
+    // With no payer to go by, the server matches deposits of about this size ("entered:" keys)
+    error.value = await store.saveStream(stream.merchantKey ? stream : { ...stream, merchantKey: `entered:${stream.name!.trim().toLowerCase()}` })
     busy.value = false
-    if (!error.value) editing.value = null
+    if (!error.value) editing.value = adding.value = null
 }
 
 async function saveOverride (amount: number | null) {

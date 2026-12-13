@@ -44,6 +44,8 @@ type State = {
   categories: Category[]
   rules: Rule[]
   selectedId: number | null
+  /** This month's transactions with no category or on an unexpected card, for the drawer */
+  needsLook: number
 }
 
 export const useTransactionsStore = defineStore('transactions', {
@@ -61,6 +63,7 @@ export const useTransactionsStore = defineStore('transactions', {
     categories: [],
     rules: [],
     selectedId: null,
+    needsLook: 0,
   }),
   getters: {
     selected: (state): Transaction | null => state.result?.items.find(t => t.id === state.selectedId) ?? null,
@@ -116,7 +119,7 @@ export const useTransactionsStore = defineStore('transactions', {
         return response.errorMessage?.replace(/^[A-Za-z.]+: /, '') ?? 'That change couldn’t be saved.'
       }
       // A rule or a treatment change can move other rows and the counts, so reload the page of results
-      await this.search()
+      await Promise.all([this.search(), this.fetchNeedsLook()])
       if (update.createRule) await this.fetchRules()
       return null
     },
@@ -125,8 +128,13 @@ export const useTransactionsStore = defineStore('transactions', {
     async bulkUpdate (ids: number[], categoryId: number | null, treatment: Treatment | null) {
       const response = await transactionService.bulkUpdate(ids, categoryId, treatment)
       if (!response.success) this.error = 'Those changes couldn’t be saved.'
-      await this.search()
+      await Promise.all([this.search(), this.fetchNeedsLook()])
       return response.success
+    },
+
+    async fetchNeedsLook () {
+      const response = await transactionService.search({ ...monthRange(thisMonth()), view: 'needsLook', pageSize: 1 })
+      if (response.success && typeof response.data?.counts?.needsLook === 'number') this.needsLook = response.data.counts.needsLook
     },
 
     async deleteRule (id: number) {

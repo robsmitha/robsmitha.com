@@ -234,7 +234,7 @@
           <v-list-item :subtitle="auth.userDetails"></v-list-item>
           <v-list-item prepend-icon="mdi-account-group" title="Users" to="/users"></v-list-item>
           <v-list-item prepend-icon="mdi-tag-multiple" title="Products" to="/products"></v-list-item>
-          <v-list-item prepend-icon="mdi-currency-usd" title="Spending" to="/spending"></v-list-item>
+          <v-list-item prepend-icon="mdi-currency-usd" title="Payday" to="/payday"></v-list-item>
           <v-list-item prepend-icon="mdi-bank" title="Accounts" to="/accounts"></v-list-item>
         </template> -->
       </v-list>
@@ -301,7 +301,7 @@ const adminLinks = [
   { title: 'Users', description: 'Access control and permissions', icon: 'mdi-account-group-outline', to: '/users', color: 'info' },
   { title: 'Products', description: 'Merchant catalog', icon: 'mdi-tag-multiple-outline', to: '/products', color: 'violet' },
   // The money pages have their own drawer (layouts/money.vue)
-  { title: 'Money', description: 'Budget, transactions and your payoff plan', icon: 'mdi-wallet-outline', to: '/budget', color: 'primary' },
+  { title: 'Money', description: 'Payday, budget, transactions and debt', icon: 'mdi-wallet-outline', to: '/payday', color: 'primary' },
 ]
 
 const savedBillsDescription = computed(() => {

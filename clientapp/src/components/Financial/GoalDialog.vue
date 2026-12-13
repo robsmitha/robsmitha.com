@@ -16,6 +16,10 @@
                     <v-checkbox v-if="draft.linkedAccountId" v-model="dedicated" density="compact" hide-details color="primary" class="span-2"
                         label="This account is only for this goal (its balance is what’s saved)" />
                     <v-text-field v-if="!dedicated" v-model.number="draft.startingBalance" type="number" min="0" prefix="$" label="Already saved" density="compact" variant="outlined" hide-details />
+                    <v-checkbox
+                        v-model="draft.keepDuringPayoff" density="compact" hide-details color="primary" class="span-2"
+                        label="Keep saving for this while I pay off debt"
+                    />
                 </div>
 
                 <p v-if="preview" class="text-body-2 text-muted mt-4 mb-0">{{ preview }}</p>
@@ -91,7 +95,7 @@ const preview = computed(() => {
     const [y, m] = d.dueDate.split('-').map(Number)
     const months = Math.max(1, (y * 12 + m) - (now.getFullYear() * 12 + now.getMonth() + 1) + 1)
     const per = Math.ceil(Math.max(0, d.targetAmount - (d.startingBalance ?? 0)) / months * 100) / 100
-    return `That’s ${money(per)} a month for ${months} month${months === 1 ? '' : 's'}. It comes off safe to spend.`
+    return `That’s ${money(per)} a month for ${months} month${months === 1 ? '' : 's'}. It comes off your paychecks before the extra.`
 })
 
 async function save () {

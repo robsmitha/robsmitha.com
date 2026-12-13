@@ -29,10 +29,10 @@ robsmitha.com is Rob Smitha's personal site and a private money app, on the shar
 of the platform's template, placement or gallery rules apply here.
 
 - **Public:** home and about, GitHub repos and code search, code generation, and a Congress bill tracker.
-- **Signed in:** saved bills; the money pages, which share a drawer (`layouts/money.vue`): `/budget`,
-  `/transactions`, `/payoff` (the payoff plan, with "did my debt go down"), `/dashboard`, `/goals`, `/accounts`;
-  `/plan`, where a plan is built in two steps (docs/paycheck-plan.md); and the assistant drawer. `/debt`, `/cards`,
-  `/plan/debt`, `/plan/budget` and `/views` redirect to their replacements. `/users` and `/products` are admin pages.
+- **Signed in:** saved bills; the money pages, which share a drawer (`layouts/money.vue`): `/payday` (the first one:
+  what to do with each paycheck), `/budget`, `/transactions`, `/debt`, `/months`, `/goals`, `/accounts` and `/plan`
+  (plan settings), described in docs/payday-plan.md; and the assistant drawer. `/dashboard`, `/spending`, `/views`,
+  `/payoff`, `/cards`, `/plan/debt` and `/plan/budget` redirect. `/users` and `/products` are admin pages.
 
 ## Where things live
 
@@ -56,8 +56,8 @@ checks input enough to say what's wrong before the server does. The server alway
 - `clientapp/`: Vue 3, Vuetify 3, Vite, TypeScript, Pinia. Yarn.
   - `src/pages/`: file-based routes (`unplugin-vue-router`). Routes with parameters that need names or props
     are declared in `src/router/index.ts`.
-  - `src/components/`: imported automatically by file name. `Financial/` holds budget pieces, `Assistant/` the
-    drawer, and `Plan/` Build a plan's pieces (the paycheck timeline, the plain-words box).
+  - `src/components/`: imported automatically by file name. `Financial/` holds budget pieces, and `Assistant/` the
+    drawer. `Financial/MoneyPage.vue` is the frame and shared styles every money page uses.
   - `src/layouts/`: `default`, `landing` (home), and `money` (the money pages' drawer). A page picks one in a
     `<route lang="yaml">` block.
   - `src/services/*.service.ts`: one per area, each a thin wrapper over `api/elysianClient`, with the response
@@ -70,7 +70,7 @@ checks input enough to say what's wrong before the server does. The server alway
   sends `www` to the bare domain, and forwards `/api/*` to the shared host as the `robsmitha` tenant with its
   edge credential. It holds no business rules. Also live at https://site-robsmitha.smithadigital.workers.dev.
 - `docs/`: design docs for the budget and the assistant (`budget-plan.md`, `assistant-plan.md`,
-  `assistant-actions-plan.md`, `agent-first-plan.md`, `paycheck-plan.md`), their mockups, and `migrations/`, the SQL
+  `assistant-actions-plan.md`, `agent-first-plan.md`, `paycheck-plan.md`, `payday-plan.md`), their mockups, and `migrations/`, the SQL
   run for each earlier phase. Only `agent-first-plan.md` is committed; the rest are kept locally for now. The plans for the
   shared platform are in `elysian-platform/docs/plans/`.
 - `.github/workflows/deploy-worker.yml`: builds the app and deploys the Worker.
@@ -100,15 +100,19 @@ branch deploys that branch to the live site, so it is not a preview.
   Spending; it is what every budget page uses.
 - **A card payment is never spending.** The purchases were counted when they were made, so counting the
   payment would count them twice. A payment first covers that month's new charges and interest; only the rest
-  reduces the debt. "Did my debt go down?" on `/payoff` shows that split.
+  reduces the debt.
+- **A payday is split in order:** bills, then each spending card to $0, then each debt's regular payment, then what's
+  left to the debt charging the most interest (or savings), never taking checking below the cushion. The math is
+  `PaydayCalculator` in Elysian. Checking off a step saves the amount shown; a later charge never changes it.
 - **While a card being paid off still takes charges**, those charges count as spending in their own
   categories, so the budget sets aside only the rest of its payment for debt (`CommittedForMonthAsync`).
   Otherwise the same charge counts twice.
 - **Months use the budget date** (when it happened), not the posted date.
 - **Who placed a transaction:** Plaid's category (`Auto`), then the person's rules (`Rule`), then the person
   (`User`). A `User` choice is never overwritten.
-- **What the budget sets aside for debt** is the plan's shared monthly amount, plus each debt's own payment,
-  plus that month's dated payments (a range at its low end).
+- **What the budget sets aside for debt** is each debt's regular payment. Before someone has a payday plan (a
+  `PaydaySettings` row, made the first time `/payday` or `/plan` loads), it's the old plan's shared monthly amount,
+  plus each debt's own payment, plus that month's dated payments (a range at its low end).
 - **Two pages, one record.** When a newer page saves a field an older page doesn't know, the older page's save
   must leave that field alone: a missing field means "unchanged", never "cleared" (see `SaveDebt` and
   `SaveDebtPayoffSettings` in Elysian). When an old page can't show something, it says so and links to the
@@ -121,27 +125,22 @@ branch deploys that branch to the live site, so it is not a preview.
 
 ## The assistant and the planner
 
-There are two ways to ask, sharing limits, history and safety rules:
+The drawer is the only place to ask. The planner is the old Build a plan's backend: no page calls it now, and it
+stays on the host until a later release removes it. They share limits, history and safety rules:
 
-| | The drawer | Build a plan's plain-words boxes |
+| | The drawer | The planner (no page uses it) |
 |---|---|---|
 | Endpoint | `AskAssistant` | `AskPlanner` (the Worker gives it 95 seconds) |
-| Prompt (in Elysian, versioned) | `budget-assistant-v2` | `budget-planner-v1` |
+| Prompt (in Elysian, versioned) | `budget-assistant-v3` | `budget-planner-v1` |
 | Model settings | `Assistant__Model`, `Assistant__Effort` | `Planner__Model`, `Planner__Effort` |
-| What it can change | One proposal per answer, confirmed on its card | A draft, laid over the plan being edited; saved only by Plan complete |
-
-Build a plan (`/plan`) keeps a working copy of the plan in the page and previews every edit with
-`PreviewPaycheckPlan`, which saves nothing. Plan complete calls `SavePaycheckPlan`, which turns the differences into
-the planner's own proposals in one draft and applies it, so it is checked, applied in one transaction and undone
-(`UndoAssistantDraft`) like any planner draft. The boxes send `page` as `plan-debt` and `plan-budget`, names the
-planner prompt already knows.
+| What it can change | One proposal per answer, confirmed on its card | A draft, applied or undone as one |
 
 The rules:
 - **The model can only propose.** `propose_*` tools save a proposal and nothing else. Confirm, Apply and Undo
   are separate endpoints that only the page's buttons call, each needing `budget.write`.
 - **Every number comes from a tool.** The answer checks refuse an amount that no tool returned, and links and
-  chart data must come from tool results. Payoff numbers come from the simulator (`simulate_debt_plan`), never
-  from the model's own arithmetic.
+  chart data must come from tool results. Payoff numbers come from the simulator (in the drawer, `get_debt_plan`
+  with a what-if payment), never from the model's own arithmetic.
 - **Answers are rendered as text.** Bold is the only formatting, and nothing from a model or a bank is ever
   rendered as HTML.
 - **Bank text is untrusted.** Merchant names and notes go to the model as data, never as instructions.

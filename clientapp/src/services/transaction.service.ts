@@ -2,7 +2,7 @@ import elysianClient from '@/api/elysianClient'
 
 export type Treatment = 'Spending' | 'Income' | 'Refund' | 'Transfer' | 'CardPayment' | 'Hidden'
 export type Source = 'Auto' | 'Rule' | 'User'
-export type TransactionView = 'all' | 'spending' | 'notCounted' | 'review' | 'pending'
+export type TransactionView = 'all' | 'spending' | 'notCounted' | 'review' | 'pending' | 'needsLook'
 export type RuleField = 'Merchant' | 'Description' | 'PlaidCategory'
 export type CategoryGroup = 'Fixed' | 'Flexible' | 'NonMonthly'
 
@@ -36,9 +36,12 @@ export type Transaction = {
   accountRole: 'Spending' | 'IncomeOnly' | 'Savings' | 'Ignore'
   plaidCategory: string | null
   isCounted: boolean
+  /** The account its category is meant to be paid from, when a different one was used and nobody has said that's fine */
+  expectedAccount: string | null
+  accountChecked: boolean
 }
 
-export type ViewCounts = { all: number, spending: number, notCounted: number, review: number, pending: number }
+export type ViewCounts = { all: number, spending: number, notCounted: number, review: number, pending: number, wrongAccount: number, needsLook: number }
 
 export type SearchResult = { items: Transaction[], total: number, counts: ViewCounts, countedTotal: number }
 
@@ -62,6 +65,8 @@ export type TransactionUpdate = {
   resetCategory?: boolean
   notes?: string | null
   splits?: { categoryId: number | null, amount: number, notes?: string | null }[] | null
+  /** Paying with this account was fine, so stop flagging it */
+  accountChecked?: boolean
   createRule?: { field: RuleField, value: string, applyToPast: boolean } | null
 }
 

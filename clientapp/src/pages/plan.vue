@@ -1,669 +1,411 @@
-<!-- Build a plan (docs/paycheck-plan.md §2–4): step 1, the payoff plan paycheck by paycheck; step 2, what each
-     paycheck leaves to spend after debt and bills; then Plan complete saves it all at once. Everything shown is the
-     server's preview of the plan being edited: nothing is added up here, and nothing is saved until Plan complete. -->
+<!-- Plan settings (docs/payday-plan.md): what you bring in, what you spend and how it's paid, what each card is for, and
+     the debts. Set once; each change saves on its own. -->
 <route lang="yaml">
 meta:
   layout: money
 </route>
 
 <template>
-    <PageHero eyebrow="money / plan" tone="plum" art="arcs" compact>
-        <h1 class="hero-title font-weight-bold mb-2">Build your plan</h1>
-        <p class="text-body-2 hero-label mb-0">
-            Two steps. First, what goes to each debt on each payday. Then, what each paycheck leaves you to spend.
-            Type a change in plain words or change a number; nothing is saved until you finish.
-        </p>
-    </PageHero>
+    <MoneyPage title="Plan settings" sub="You set this once. Change anything, any time." :error="error" :loading="!s && loading">
+        <template #actions><span class="dim" role="status">{{ saving ? 'Saving' : savedOnce ? 'Saved' : '' }}</span></template>
 
-    <!-- Where you are, and what each step has settled so far -->
-    <nav class="stepbar" aria-label="Steps">
-        <v-container class="d-flex flex-wrap align-center ga-2 py-2 body">
-            <a href="#step-1" class="step" @click.prevent="go('step-1')"><span class="num">1</span>Payoff plan<span v-if="stepOneSays" class="val font-mono">{{ stepOneSays }}</span></a>
-            <v-icon size="16" class="text-subtle" aria-hidden="true">mdi-chevron-right</v-icon>
-            <a href="#step-2" class="step" @click.prevent="go('step-2')"><span class="num">2</span>Budget plan<span v-if="preview?.steady" class="val font-mono">{{ target(preview.steady.left) }}/paycheck</span></a>
-            <v-icon size="16" class="text-subtle" aria-hidden="true">mdi-chevron-right</v-icon>
-            <span class="step step--done"><v-icon size="16">mdi-check</v-icon>Plan complete</span>
-            <v-spacer />
-            <span v-if="previewing" class="text-caption text-subtle d-flex align-center ga-1"><v-progress-circular size="12" width="2" indeterminate />Working it out</span>
-            <span v-else-if="dirty" class="text-caption text-warning font-mono">Not saved yet</span>
-        </v-container>
-    </nav>
-
-    <v-container class="body py-6">
-        <v-alert v-if="error" type="warning" variant="tonal" density="compact" class="mb-4">{{ error }}</v-alert>
-        <v-skeleton-loader v-if="loading && !work" type="card, table, card" />
-
-        <div v-else-if="work && preview" class="d-flex flex-column ga-10">
-            <!-- The paycheck everything is laid out on -->
-            <section class="card pa-5 d-flex flex-column ga-3" aria-labelledby="pay-title">
-                <div class="d-flex flex-wrap align-center justify-space-between ga-2">
-                    <h2 id="pay-title" class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">Your paycheck</h2>
-                    <span v-if="plan?.payIsGuess" class="text-caption text-warning">Found from your deposits. Check it’s right.</span>
-                </div>
-                <p v-if="!payReady" class="text-body-2 text-muted mb-0">Enter your paycheck. The plan is laid out on your paydays, so step 1 needs them to show a row for each one.</p>
-                <div v-if="work.pay" class="pay d-flex flex-wrap ga-3">
-                    <v-text-field v-model="work.pay.name" label="Paid by" density="compact" variant="outlined" hide-details class="f-name" />
-                    <v-select v-model="work.pay.frequency" :items="frequencies" label="How often" density="compact" variant="outlined" hide-details class="f-freq" />
-                    <v-text-field v-model="work.pay.nextPayday" type="date" label="A payday" density="compact" variant="outlined" hide-details class="f-date" />
-                    <v-text-field v-model.number="work.pay.takeHome" type="number" min="0" step="50" prefix="$" label="Take-home each time" density="compact" variant="outlined" hide-details class="f-amount" />
-                </div>
+        <template v-if="s">
+            <section v-if="s.setup.length" class="say" aria-label="Still to set up">
+                <strong>Still to set up</strong>
+                <ul><li v-for="x in s.setup" :key="x.code + x.refId">{{ x.message }}</li></ul>
             </section>
 
-            <!-- Step 1 -->
-            <section id="step-1" class="d-flex flex-column ga-5" aria-labelledby="s1-title">
-                <header>
-                    <p class="eyebrow font-mono text-caption text-uppercase mb-1">Step 1 · Payoff plan</p>
-                    <h2 id="s1-title" class="text-h5 font-weight-bold text-high-emphasis mb-2">Each payday: what goes to which debt</h2>
-                    <p class="answer text-body-1 mb-0">{{ stepOneAnswer }}</p>
-                </header>
+            <dl class="figs">
+                <div><dt>Paychecks</dt><dd>{{ dollars(m?.income.total ?? 0) }}</dd><small>{{ m?.income.paydays ?? 0 }} in {{ monthOf(month) }}. <button type="button" class="link" @click="paychecksOpen = true">Change</button></small></div>
+                <div><dt>Monthly spending</dt><dd>{{ dollars(m?.assigned ?? 0) }}</dd><small>In {{ monthOf(month) }}</small></div>
+                <div><dt>Set aside each payday</dt><dd>{{ exact(s.billsPerPayday) }}</dd><small>For the bills checking pays</small></div>
+                <div v-if="m?.income.nextExtraPaycheckMonth"><dt>Next extra paycheck</dt><dd>{{ monthName(Number(m.income.nextExtraPaycheckMonth.slice(5))) }}</dd><small>All of it can go to debt or savings</small></div>
+            </dl>
 
-                <PlanAsk page="plan-debt" placeholder="Change it in plain words: “make Dec 17 $2,000”" :examples="stepOneExamples" :merge="merge" ref="askOne" @applied="reloadKeepingEdits" />
-
-                <v-alert v-if="neverPaid.length" type="error" variant="tonal" density="compact">
-                    At these payments, {{ neverPaid.map(d => d.name).join(' and ') }} {{ neverPaid.length === 1 ? 'never gets' : 'never get' }} paid off:
-                    what goes to {{ neverPaid.length === 1 ? 'it' : 'them' }} doesn’t cover the interest. Give {{ neverPaid.length === 1 ? 'it' : 'each one' }} a payment below.
-                </v-alert>
-                <v-alert v-for="w in warnings" :key="w" type="warning" variant="tonal" density="compact">{{ w }}</v-alert>
-
-                <!-- Debts paid on paydays -->
-                <div v-if="paydayDebts.length" class="card">
-                    <header class="px-5 py-3 head d-flex flex-wrap align-center justify-space-between ga-2">
-                        <h3 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">What you’ll pay on each payday</h3>
-                        <span class="text-caption text-subtle">Type an amount for any payday, like $2,500, then $1,000, then $2,500. Leave one empty to skip that day.</span>
-                    </header>
-                    <p v-if="!payoffRows.length" class="text-body-2 text-muted px-5 py-4 mb-0">Enter your paycheck above to get a row for each payday.</p>
-                    <div v-else class="scroll">
-                        <table class="table text-body-2">
-                            <thead class="font-mono text-caption text-subtle">
-                                <tr>
-                                    <th scope="col" class="pl-5">Payday</th>
-                                    <th v-for="d in paydayDebts" :key="d.debtId" scope="col">To {{ d.name }}</th>
-                                    <th scope="col" class="text-right">New charges</th>
-                                    <th scope="col" class="text-right">Owed after</th>
-                                    <th scope="col" class="text-right pr-5">Left to spend</th>
-                                </tr>
-                            </thead>
+            <div class="cols">
+                <section class="panel" aria-labelledby="spend">
+                    <div class="panel-head">
+                        <h2 id="spend">What you spend, and how it’s paid</h2>
+                        <v-select v-model="month" :items="months" density="compact" variant="outlined" hide-details class="month" aria-label="Amounts for" />
+                    </div>
+                    <p class="dim">Amounts apply to {{ monthOf(month) }} and the months after it.</p>
+                    <div class="scroll">
+                        <table class="plain set">
+                            <thead><tr><th scope="col">Category</th><th scope="col">Each month</th><th scope="col">Paid from</th><th scope="col">Due day</th><th scope="col">Hard limit</th></tr></thead>
                             <tbody>
-                                <template v-for="r in payoffRows" :key="r.date">
-                                    <tr>
-                                        <td class="pl-5">
-                                            <span class="font-mono text-high-emphasis">{{ dayDate(r.date) }}</span>
-                                            <v-chip v-if="r.extra" size="x-small" variant="tonal" class="ml-2">extra paycheck</v-chip>
-                                        </td>
-                                        <td v-for="d in paydayDebts" :key="d.debtId">
-                                            <v-text-field
-                                                :model-value="paymentOn(d.debtId, r.date) || ''"
-                                                type="number" min="0" step="50" prefix="$" density="compact" variant="outlined" hide-details class="pay-in"
-                                                :aria-label="`Payment to ${d.name} on ${dayDate(r.date)}`"
-                                                @change="(e: Event) => setPayment(d.debtId, r.date, Number((e.target as HTMLInputElement).value))"
-                                            />
-                                        </td>
-                                        <td class="text-right font-mono">{{ chargesOn(r) ? `+${target(chargesOn(r))}` : '' }}</td>
-                                        <td class="text-right font-mono">
-                                            <template v-for="l in paydayLines(r)" :key="l.debtId">
-                                                <span class="d-block" :class="{ 'text-success': l.owedAfter <= 0.5 }">{{ l.owedAfter <= 0.5 ? (l.owedAfter < -0.5 ? `Clear · ${target(-l.owedAfter)} credit` : 'Clear') : target(l.owedAfter) }}</span>
-                                            </template>
-                                        </td>
-                                        <td class="text-right font-mono font-weight-bold pr-5" :class="{ 'text-error': r.left < 0 }">{{ target(r.left) }}</td>
-                                    </tr>
-                                    <tr v-if="rowNotes(r).length" class="notes"><td :colspan="paydayDebts.length + 4" class="pl-5 text-caption text-muted">{{ rowNotes(r).join(' · ') }}</td></tr>
-                                </template>
+                                <tr v-for="c in shown" :key="c.categoryId">
+                                    <td>{{ c.name }}</td>
+                                    <td data-label="Each month"><span class="money-in"><input type="number" min="0" step="1" inputmode="decimal" :value="c.target || ''" :aria-label="`${c.name} each month`" @change="setAmount(c, $event)"></span></td>
+                                    <td data-label="Paid from">
+                                        <select :value="c.paidFromAccountId ?? ''" :aria-label="`${c.name} paid from`" @change="setPlan(c, { paidFromAccountId: numberOf($event) })">
+                                            <option value="">Choose an account</option>
+                                            <option v-for="a in payers" :key="a.financialAccountId" :value="a.financialAccountId">{{ a.name }}</option>
+                                        </select>
+                                    </td>
+                                    <td data-label="Due day"><input v-if="isBill(c)" type="number" min="1" max="31" inputmode="numeric" class="short" :value="c.dueDay ?? ''" :aria-label="`${c.name} due day`" @change="setPlan(c, { dueDay: numberOf($event) })"></td>
+                                    <td data-label="Hard limit"><span v-if="!isBill(c)" class="money-in"><input type="number" min="0" step="1" inputmode="decimal" :value="c.monthlyLimit ?? ''" :aria-label="`${c.name} hard limit`" @change="setPlan(c, { monthlyLimit: numberOf($event) })"></span></td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
-                    <div class="px-5 py-3 foot d-flex flex-wrap align-center ga-4">
-                        <v-btn size="small" variant="text" class="text-none" prepend-icon="mdi-plus" :disabled="!nextRow" @click="morePaydays++">Show the next payday</v-btn>
-                        <div v-for="d in paydayDebts" :key="d.debtId" class="d-flex flex-wrap align-center ga-2">
-                            <span class="text-body-2">New charges still going on {{ d.name }} each month</span>
-                            <v-text-field
-                                :model-value="settingsOf(d.debtId)?.expectedMonthlyCharges ?? ''"
-                                type="number" min="0" step="50" prefix="$" density="compact" variant="outlined" hide-details class="pay-in"
-                                :aria-label="`New charges on ${d.name} each month`"
-                                @change="(e: Event) => setSetting(d.debtId, 'expectedMonthlyCharges', Number((e.target as HTMLInputElement).value) || null)"
-                            />
-                            <v-btn size="small" variant="text" class="text-none" @click="payMonthly(d.debtId)">Pay it monthly instead</v-btn>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Debts paid by the month -->
-                <div v-for="d in monthlyDebts" :key="d.debtId" class="card pa-5 d-flex flex-column ga-4">
-                    <div class="d-flex flex-wrap align-baseline justify-space-between ga-2">
-                        <h3 class="text-subtitle-1 font-weight-bold text-high-emphasis mb-0">{{ d.name }}</h3>
-                        <span class="font-mono text-body-2 text-muted">
-                            {{ target(d.balance) }}<template v-if="d.promoApr != null && d.promoEndsOn"> at {{ d.promoApr }}% until {{ longDate(d.promoEndsOn) }}</template><template v-else> at {{ d.apr }}%</template>
-                        </span>
-                    </div>
-                    <div class="d-flex flex-wrap ga-3">
-                        <v-text-field
-                            :model-value="settingsOf(d.debtId)?.plannedPayment ?? ''"
-                            type="number" min="0" step="5" prefix="$" suffix="a month" label="Payment" density="compact" variant="outlined" hide-details class="f-amount"
-                            @change="(e: Event) => setSetting(d.debtId, 'plannedPayment', Number((e.target as HTMLInputElement).value) || null)"
+                    <div class="d-flex flex-wrap align-center ga-2">
+                        <v-autocomplete
+                            :model-value="null" :items="others" item-title="name" item-value="categoryId" placeholder="Add a category" density="compact" variant="outlined" hide-details class="add"
+                            aria-label="Category to add" @update:model-value="(id: number | null) => { if (id) extra.push(id) }"
                         />
-                        <v-text-field
-                            :model-value="(settingsOf(d.debtId)?.startMonth ?? '').slice(0, 7)"
-                            type="month" label="Starting" density="compact" variant="outlined" hide-details class="f-date"
-                            @change="(e: Event) => setSetting(d.debtId, 'startMonth', (e.target as HTMLInputElement).value ? `${(e.target as HTMLInputElement).value}-01` : null)"
-                        />
-                        <v-text-field
-                            :model-value="settingsOf(d.debtId)?.payoffBy ?? ''"
-                            type="date" label="Paid off by" density="compact" variant="outlined" hide-details class="f-date"
-                            @change="(e: Event) => setSetting(d.debtId, 'payoffBy', (e.target as HTMLInputElement).value || null)"
-                        />
+                        <v-btn variant="text" @click="manageOpen = 'categories'">Make a new one</v-btn>
+                        <v-btn variant="text" @click="manageOpen = 'rules'">Rules</v-btn>
                     </div>
-                    <p class="verdict text-body-2 mb-0 d-flex flex-wrap align-center ga-2" :class="d.stillOwedAtDeadline ? 'text-error' : 'text-high-emphasis'">
-                        <v-icon size="18" :color="d.stillOwedAtDeadline ? 'error' : 'success'">{{ d.stillOwedAtDeadline ? 'mdi-alert-outline' : 'mdi-check' }}</v-icon>
-                        <span v-if="d.stillOwedAtDeadline">{{ target(d.stillOwedAtDeadline) }} would still be owed after {{ longDate(d.payoffBy!) }}.</span>
-                        <span v-else-if="d.paidOffMonth">Paid off in {{ monthLabel(d.paidOffMonth.slice(0, 7)) }}<template v-if="d.payoffBy">, before {{ longDate(d.payoffBy) }}</template>.</span>
-                        <span v-else>Not paid off at this payment.</span>
-                        <template v-if="d.leastOnTime != null">
-                            <span class="text-muted">The least that finishes on time is {{ target(d.leastOnTime) }} a month.</span>
-                            <v-btn v-if="d.leastOnTime !== settingsOf(d.debtId)?.plannedPayment" size="small" variant="tonal" color="primary" class="text-none" @click="setSetting(d.debtId, 'plannedPayment', d.leastOnTime)">Use {{ target(d.leastOnTime) }}</v-btn>
-                        </template>
-                    </p>
-                    <v-btn size="small" variant="text" class="text-none align-self-start" @click="payOnPaydays(d.debtId)">Pay it on paydays instead</v-btn>
-                </div>
+                </section>
 
-                <!-- Debts that share the plan's monthly amount -->
-                <div v-if="sharedDebts.length" class="card pa-5 d-flex flex-wrap align-center ga-3">
-                    <span class="text-body-2 flex-grow-1">
-                        Plus each month, on top of any payday payments, for {{ sharedDebts.map(d => d.name).join(', ') }}, highest rate first.
-                        Leave it at $0 to pay only on paydays.
-                    </span>
-                    <v-text-field v-model.number="work.monthlyAmount" type="number" min="0" step="25" prefix="$" suffix="a month" density="compact" variant="outlined" hide-details class="f-amount" />
-                </div>
-
-                <!-- A total is only meaningful for a plan that ends: one that never does runs out to the engine's 50-year limit -->
-                <p v-if="!preview.neverPaysOff && preview.totalInterest > 0" class="text-body-2 text-muted mb-0">Interest along the way: <strong class="font-mono">{{ money(preview.totalInterest) }}</strong>.</p>
-            </section>
-
-            <!-- Step 2 -->
-            <section id="step-2" class="d-flex flex-column ga-5" aria-labelledby="s2-title">
-                <header>
-                    <p class="eyebrow font-mono text-caption text-uppercase mb-1">Step 2 · Budget plan</p>
-                    <h2 id="s2-title" class="text-h5 font-weight-bold text-high-emphasis mb-2">Each paycheck: what goes to debt, what’s left to spend</h2>
-                    <p class="answer text-body-1 mb-0">{{ stepTwoAnswer }}</p>
-                </header>
-
-                <PlanAsk page="plan-budget" placeholder="Change your bills in plain words: “add $60 for the gym”" :examples="stepTwoExamples" :merge="merge" @applied="reloadKeepingEdits" />
-
-                <p v-if="!preview.rows.length" class="text-body-2 text-subtle">Add your paycheck above to see this paycheck by paycheck.</p>
-                <PaycheckTimeline v-else :rows="preview.rows" :milestones="preview.milestones" />
-                <p class="text-caption text-subtle mb-0">
-                    Each of a month’s two regular paychecks covers half that month’s bills and half its monthly debt payments. A third paycheck in a
-                    month is extra: none of it is spoken for. Payments on a set payday stay on that payday. While a card you’re paying off still takes
-                    charges, those charges come out of its payment, not your bills.
-                </p>
-
-                <!-- The bills -->
-                <details class="card" :open="!work.bills?.length">
-                    <summary class="px-5 py-3 d-flex flex-wrap align-center justify-space-between ga-2">
-                        <span class="text-subtitle-1 font-weight-bold text-high-emphasis">Your bills</span>
-                        <span class="font-mono text-body-2">{{ target(preview.monthlyBills) }} a month</span>
-                    </summary>
-                    <div class="px-5 pb-4 d-flex flex-column ga-3">
-                        <p class="text-body-2 text-muted mb-0">What you pay every month. These become the bill targets on your Budget.</p>
-                        <div v-for="b in work.bills ?? []" :key="b.categoryId" class="d-flex align-center ga-3">
-                            <span class="text-body-2 flex-grow-1">{{ b.name }}</span>
-                            <v-text-field v-model.number="b.amount" type="number" min="0" step="10" prefix="$" density="compact" variant="outlined" hide-details class="f-amount" :aria-label="`${b.name} each month`" />
-                            <v-btn icon="mdi-close" size="small" variant="text" :aria-label="`Take ${b.name} off the list`" @click="removeBill(b.categoryId)" />
+                <div class="col">
+                    <section id="debts" class="panel" aria-labelledby="debts-title">
+                        <div class="panel-head"><h2 id="debts-title">Debts</h2><button type="button" class="link" @click="editing = {}">Add a debt</button></div>
+                        <p v-if="!debts.planned.length && !toSetUp.length" class="dim">None yet.</p>
+                        <div v-for="d in debts.planned" :key="d.debtId" class="ln">
+                            <span>{{ d.name }}<small>{{ debtLine(d) }}</small></span>
+                            <button type="button" class="link" :aria-label="`Change ${d.name}`" @click="editing = d">Change</button>
                         </div>
-                        <div v-if="suggestions.length" class="d-flex flex-column ga-2">
-                            <span class="text-caption text-subtle">Found in your recurring charges</span>
-                            <div class="d-flex flex-wrap ga-2">
-                                <v-chip v-for="s in suggestions" :key="s.categoryId" size="small" variant="outlined" class="text-none" prepend-icon="mdi-plus" :title="s.detail" @click="addBill(s.categoryId, s.name, s.amount)">
-                                    {{ s.name }} {{ target(s.amount) }}
-                                </v-chip>
-                            </div>
+                        <div v-for="d in toSetUp" :key="d.debtId" class="ln">
+                            <span>{{ d.name }}<small class="text-warning">Needs its rate and payment</small></span>
+                            <span class="d-flex ga-4"><button type="button" class="link" :aria-label="`Set up ${d.name}`" @click="editing = d">Set up</button><button type="button" class="link" :aria-label="`Leave out ${d.name}`" @click="run(() => debts.remove(d.debtId))">Leave out</button></span>
                         </div>
-                        <div class="d-flex flex-wrap align-center ga-3">
-                            <v-select v-model="newBill.categoryId" :items="billCategories" item-title="name" item-value="categoryId" label="Add a bill" density="compact" variant="outlined" hide-details class="f-name" />
-                            <v-text-field v-model.number="newBill.amount" type="number" min="0" step="10" prefix="$" label="Each month" density="compact" variant="outlined" hide-details class="f-amount" />
-                            <v-btn variant="outlined" class="text-none" :disabled="!newBill.categoryId || !newBill.amount" @click="addNewBill">Add</v-btn>
-                        </div>
-                    </div>
-                </details>
-            </section>
+                        <p v-if="toSetUp.length && debts.planned.some(d => d.source === 'Manual')" class="dim">If you already typed one of these in, choose Change on it and follow the linked account there. That way it isn’t counted twice.</p>
+                        <details v-if="leftOut.length">
+                            <summary class="dim">Not in the plan ({{ leftOut.length }})</summary>
+                            <div v-for="d in leftOut" :key="d.debtId" class="ln"><span>{{ d.name }}</span><button type="button" class="link" :aria-label="`Add ${d.name} to the plan`" @click="editing = d">Add</button></div>
+                        </details>
+                        <p class="dim">What’s left each payday goes to the debt charging the most interest, then to savings.</p>
+                    </section>
 
-            <!-- Plan complete -->
-            <section class="done pa-6 d-flex flex-column ga-3" aria-labelledby="done-title">
-                <h2 id="done-title" class="text-h6 font-weight-bold mb-0">Plan complete?</h2>
-                <p class="text-body-2 mb-0">
-                    This saves the payday payments, each debt’s monthly payment, your paycheck and your bills, all at once. You can undo it for
-                    24 hours from the Payoff plan page.
-                </p>
-                <v-alert v-if="saveError" type="error" variant="tonal" density="compact">{{ saveError }}</v-alert>
-                <div class="d-flex flex-wrap ga-2">
-                    <v-btn color="primary" variant="flat" class="text-none" size="large" :loading="saving" :disabled="previewing || !canSave" @click="save">Plan complete · open my budget</v-btn>
-                    <v-btn v-if="dirty" variant="text" class="text-none" size="large" :disabled="saving" @click="reset">Start over from what’s saved</v-btn>
+                    <section v-if="cards.length" class="panel" aria-labelledby="cards">
+                        <h2 id="cards">What each card is for</h2>
+                        <label v-for="a in cards" :key="a.financialAccountId" class="ln stack">
+                            <span>{{ a.name }}</span>
+                            <select :value="a.cardJob ?? ''" @change="setJob(a.financialAccountId, $event)">
+                                <option value="" disabled>Choose</option>
+                                <option value="PayInFull">Pay to $0 each payday</option>
+                                <option value="PayingDown">Pay down over time</option>
+                            </select>
+                        </label>
+                    </section>
+
+                    <section class="panel" aria-labelledby="checking">
+                        <h2 id="checking">Checking</h2>
+                        <label class="ln"><span>Warn me below</span><span class="money-in"><input type="number" min="0" step="50" inputmode="decimal" :value="s.cushion" @change="saveSettings({ cushion: numberOf($event) ?? 0 })"></span></label>
+                        <label class="ln stack">
+                            <span>Where your paycheck goes</span>
+                            <select :value="s.checkingAccountId ?? ''" @change="saveSettings({ checkingAccountId: numberOf($event) })">
+                                <option value="">{{ autoChecking }}</option>
+                                <option v-for="a in banks" :key="a.financialAccountId" :value="a.financialAccountId">{{ a.name }}</option>
+                            </select>
+                        </label>
+                        <v-checkbox
+                            :model-value="s.pauseGoals" density="comfortable" hide-details color="primary" label="Pause savings goals until debts that charge interest are gone"
+                            @update:model-value="(v: boolean | null) => saveSettings({ pauseGoals: !!v })"
+                        />
+                    </section>
                 </div>
-                <p v-if="!canSave" class="text-caption mb-0">You can look at plans, but changing them needs edit access to the budget.</p>
-            </section>
-        </div>
-    </v-container>
+            </div>
+        </template>
+    </MoneyPage>
+
+    <DebtDialog :debt="editing" :accounts="followable" @close="editing = null" @saved="reload" />
+    <PaychecksDialog :open="paychecksOpen" @close="paychecksOpen = false; reload()" />
+    <RulesAndCategoriesDialog :open="manageOpen" @close="manageOpen = null; reload()" />
 </template>
 
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import paycheckPlanService, { type PaycheckPlan, type PaycheckPlanInput, type PaycheckPreview, type PaycheckRow } from '@/services/paycheckPlan.service'
-import type { PayoffSettings } from '@/services/debt.service'
-import type { AssistantDraft } from '@/services/planner.service'
+import { useRoute } from 'vue-router'
+import { useBudgetStore } from '@/store/budget'
+import { useDebtStore } from '@/store/debt'
+import { message } from '@/store/payday'
+import cardsService, { type CardJob } from '@/services/cards.service'
+import paydayService, { type CategoryPlan, type PaydaySettings, type PlanCategory } from '@/services/payday.service'
+import type { Debt } from '@/services/debt.service'
 import { localToday } from '@/services/budget.service'
-import { dayDate, money, monthLabel, shortDate, target } from '@/composables/budgetFormat'
-import { mergeDraft } from '@/composables/planMerge'
-import { useAuthStore } from '@/store/auth'
+import { dollars, monthLabel, monthName, monthOf, target as exact } from '@/composables/budgetFormat'
 
+const budget = useBudgetStore()
+const debts = useDebtStore()
 const route = useRoute()
-const router = useRouter()
-const auth = useAuthStore()
 
-const plan = ref<PaycheckPlan | null>(null)
-const work = ref<PaycheckPlanInput | null>(null)
-const preview = ref<PaycheckPreview | null>(null)
+const s = ref<PaydaySettings | null>(null)
 const loading = ref(false)
-const previewing = ref(false)
-const saving = ref(false)
 const error = ref<string | null>(null)
-const saveError = ref<string | null>(null)
-const morePaydays = ref(0)
-const askOne = ref<{ send: (text: string) => void } | null>(null)
-const newBill = ref<{ categoryId: number | null, amount: number | null }>({ categoryId: null, amount: null })
+const editing = ref<Partial<Debt> | null>(null)
+const paychecksOpen = ref(false)
+const manageOpen = ref<'rules' | 'categories' | null>(null)
 
-const frequencies = [
-    { title: 'Every week', value: 'Weekly' },
-    { title: 'Every other week', value: 'Biweekly' },
-    { title: 'Twice a month (15th and last day)', value: 'Semimonthly' },
-    { title: 'Once a month', value: 'Monthly' },
-]
-const stepOneExamples = ['Make the Dec 17 payment $2,000', 'Pay the balance transfer off by its deadline', 'What’s the least I can pay each month?']
-const stepTwoExamples = ['Add $60 a month for the gym', 'Set the mortgage at $1,850']
+// ---- which month the amounts are for ----
 
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
-const today = localToday()
-const thisMonth = today.slice(0, 7)
-
-// Viewers without edit access can look; the server checks again on save
-const canSave = computed(() => auth.signedIn)
-const dirty = computed(() => !!plan.value && !!work.value && JSON.stringify(work.value) !== JSON.stringify(plan.value.saved))
+const months = Array.from({ length: 4 }, (_, i) => {
+    const d = new Date()
+    const at = new Date(d.getFullYear(), d.getMonth() + i, 1)
+    const value = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`
+    return { value, title: monthLabel(value) }
+})
+const month = ref(months[0].value)
+const m = computed(() => budget.data && `${budget.data.year}-${String(budget.data.month).padStart(2, '0')}` === month.value ? budget.data : null)
 
 async function load () {
+    const [year, mm] = month.value.split('-').map(Number)
     loading.value = true
-    const response = await paycheckPlanService.get()
+    // The budget first: opening a new month copies the last one's amounts, and the settings show them
+    await budget.go(year, mm)
+    const response = await paydayService.getSettings(year, mm)
     loading.value = false
-    if (!response.success || !response.data?.preview) {
-        error.value = 'Your plan couldn’t be loaded. Try again in a moment.'
-        return
+    if (response.success && Array.isArray(response.data?.categories)) {
+        s.value = response.data
+        return true
     }
-    error.value = null
-    plan.value = response.data as PaycheckPlan
-    // No paycheck found: an empty one to fill in, so the form is there from the start
-    plan.value.saved.pay ??= { incomeStreamId: null, name: 'Paycheck', frequency: 'Biweekly', nextPayday: '', takeHome: 0 }
-    work.value = clone(plan.value.saved)
-    preview.value = plan.value.preview
+    error.value = 'Your plan couldn’t be loaded. Try again in a moment.'
+    return false
 }
 
-/** A paycheck the server can lay paydays on: a date and an amount */
-const payReady = computed(() => !!work.value?.pay && !!work.value.pay.nextPayday && work.value.pay.takeHome > 0)
-
-/** What goes to the server: a paycheck still being filled in isn't sent */
-const sendable = () => work.value && ({ ...work.value, pay: payReady.value ? work.value.pay : null })
+async function reload () {
+    await Promise.all([load(), debts.tryPayment(null)])
+}
 
 onMounted(async () => {
-    await load()
-    // "Plan this" from the assistant drawer brings its question here
-    const q = typeof route.query.q === 'string' ? route.query.q : ''
-    if (q && work.value) {
-        await nextTick()
-        askOne.value?.send(q)
-        router.replace({ query: {} })
-    }
+    await reload()
+    await nextTick()
+    if (route.hash) document.querySelector(route.hash)?.scrollIntoView()
+})
+watch(month, load)
+
+// ---- saving: one change at a time, in order, because amounts are saved a whole month at once ----
+
+const waiting = ref(0)
+const saving = computed(() => waiting.value > 0)
+const savedOnce = ref(false)
+let last: Promise<unknown> = Promise.resolve()
+
+function run (action: () => Promise<string | null>) {
+    waiting.value++
+    const mine = last.then(async () => {
+        const problem = await action()
+        await load()
+        if (problem) error.value = problem
+        else { error.value = null; savedOnce.value = true }
+    }).finally(() => { waiting.value-- })
+    last = mine.catch(() => undefined)
+    return mine
+}
+
+/** An empty box is null */
+const numberOf = (e: Event) => {
+    const v = (e.target as HTMLInputElement | HTMLSelectElement).value
+    return v === '' || Number.isNaN(Number(v)) ? null : Number(v)
+}
+
+// ---- categories ----
+
+/** Added here and not given an amount yet */
+const extra = ref<number[]>([])
+const inPlan = (c: PlanCategory) => c.target > 0 || c.paidFromAccountId !== null || c.monthlyLimit !== null || extra.value.includes(c.categoryId)
+const shown = computed(() => s.value!.categories.filter(inPlan))
+const others = computed(() => s.value!.categories.filter(c => !inPlan(c)))
+const payers = computed(() => s.value!.accounts.filter(a => a.type === 'depository' || (a.type === 'credit' && a.cardJob !== 'PayingDown')))
+const banks = computed(() => s.value!.accounts.filter(a => a.type === 'depository'))
+const cards = computed(() => s.value!.accounts.filter(a => a.type === 'credit'))
+/** Paid straight from checking, so it has a due day rather than a limit */
+const isBill = (c: PlanCategory) => c.paidFromAccountId !== null && c.paidFromAccountId === s.value!.checkingInUseId
+
+function setAmount (c: PlanCategory, e: Event) {
+    const amount = numberOf(e) ?? 0
+    return run(() => budget.changeTargets([{ categoryId: c.categoryId, amount, rollover: budget.data?.lines.find(l => l.categoryId === c.categoryId)?.rollover ?? false }], true))
+}
+
+function setPlan (c: PlanCategory, change: Partial<CategoryPlan>) {
+    return run(async () => {
+        // The three are saved together, so start from the latest ones
+        const now = s.value!.categories.find(x => x.categoryId === c.categoryId) ?? c
+        const response = await paydayService.saveCategory({ categoryId: c.categoryId, paidFromAccountId: now.paidFromAccountId, dueDay: now.dueDay, monthlyLimit: now.monthlyLimit, ...change })
+        return response.success ? null : message(response.errorMessage, 'That couldn’t be saved.')
+    })
+}
+
+// ---- checking and cards ----
+
+const autoChecking = computed(() => {
+    const found = s.value!.checkingAccountId === null ? banks.value.find(a => a.financialAccountId === s.value!.checkingInUseId) : null
+    return found ? `${found.name} (found)` : 'Work it out from my deposits'
 })
 
-// Every edit is worked out again on the server; only the latest answer is shown
-let seq = 0
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(work, () => {
-    if (!work.value || !plan.value) return
-    clearTimeout(timer)
-    timer = setTimeout(refresh, 350)
-}, { deep: true })
-
-async function refresh () {
-    if (!work.value) return
-    const mine = ++seq
-    previewing.value = true
-    const response = await paycheckPlanService.preview(sendable()!)
-    if (mine !== seq) return
-    previewing.value = false
-    if (!response.success || !response.data?.rows) {
-        error.value = response.statusCode === 400 ? (response.errorMessage || 'Something in the plan isn’t right yet.') : 'That couldn’t be worked out. Try again in a moment.'
-        return
-    }
-    error.value = null
-    preview.value = response.data as PaycheckPreview
+function saveSettings (change: Partial<PaydaySettings>) {
+    return run(async () => {
+        const now = { ...s.value!, ...change }
+        const response = await paydayService.saveSettings({ cushion: now.cushion, checkingAccountId: now.checkingAccountId, pauseGoals: now.pauseGoals })
+        return response.success ? null : message(response.errorMessage, 'That couldn’t be saved.')
+    })
 }
 
-// ---- step 1 ----
-
-const settingsOf = (debtId: number) => work.value?.debts?.find(s => s.debtId === debtId)
-
-function setSetting<K extends keyof PayoffSettings> (debtId: number, key: K, value: PayoffSettings[K]) {
-    const s = settingsOf(debtId)
-    if (s) s[key] = value
+function setJob (account: number, e: Event) {
+    const job = (e.target as HTMLSelectElement).value as CardJob
+    return run(async () => {
+        const response = await cardsService.setJob(account, job)
+        await debts.fetch()
+        return response.success ? null : message(response.errorMessage, 'That couldn’t be saved.')
+    })
 }
 
-const hasPayments = (debtId: number) => (work.value?.payments ?? []).some(p => p.debtId === debtId)
+// ---- debts ----
 
-/** Every debt without a monthly payment of its own gets an amount per payday, as in the mockup */
-const paydayDebts = computed(() => (preview.value?.debts ?? []).filter(d => settingsOf(d.debtId)?.plannedPayment == null))
-const monthlyDebts = computed(() => (preview.value?.debts ?? []).filter(d => settingsOf(d.debtId)?.plannedPayment != null))
-/** The plan's shared monthly amount, shown while a debt has no payday payments or the amount isn't $0 */
-const sharedDebts = computed(() => paydayDebts.value.some(d => !hasPayments(d.debtId)) || (work.value?.monthlyAmount ?? 0) > 0 ? paydayDebts.value : [])
-
-/** The paydays step 1 shows: the next six to start, else through the last payday payment and until those debts are clear */
-const payoffRows = computed(() => {
-    const rows = preview.value?.rows ?? []
-    if (!paydayDebts.value.length) return []
-    const lastPayment = (work.value?.payments ?? []).map(p => p.date).sort().at(-1) ?? ''
-    if (!lastPayment) return rows.slice(0, 6 + morePaydays.value)
-    const cleared = paydayDebts.value.map(d => d.clearedOn)
-    const clearBy = cleared.every(c => c) ? cleared.sort().at(-1)! : ''
-    const end = [lastPayment, clearBy].sort().at(-1) ?? ''
-    let n = rows.filter(r => r.date <= end).length
-    if (!clearBy) n += 2
-    return rows.slice(0, Math.max(1, n + morePaydays.value))
-})
-const nextRow = computed(() => (preview.value?.rows ?? [])[payoffRows.value.length] ?? null)
-
-const paymentOn = (debtId: number, date: string) =>
-    (work.value?.payments ?? []).filter(p => p.debtId === debtId && p.date === date).reduce((s, p) => s + p.amount, 0)
-
-function setPayment (debtId: number, date: string, amount: number) {
-    const list = work.value?.payments
-    if (!list) return
-    const i = list.findIndex(p => p.debtId === debtId && p.date === date)
-    if (!amount || amount <= 0) {
-        if (i >= 0) list.splice(i, 1)
-        return
-    }
-    if (i >= 0) list[i].amount = amount
-    else list.push({ debtPlanPaymentId: 0, debtId, date, amount, amountHigh: null, note: 'payday' })
-}
-
-const paydayIds = computed(() => new Set(paydayDebts.value.map(d => d.debtId)))
-const paydayLines = (r: PaycheckRow) => r.lines.filter(l => paydayIds.value.has(l.debtId))
-const chargesOn = (r: PaycheckRow) => paydayLines(r).reduce((s, l) => s + l.charges, 0)
-const rowNotes = (r: PaycheckRow) => r.notes.filter(n => !n.startsWith('Extra paycheck'))
-
-function payMonthly (debtId: number) {
-    const d = preview.value?.debts.find(x => x.debtId === debtId)
-    setSetting(debtId, 'plannedPayment', d?.leastOnTime ?? Math.max(d?.minimumPayment ?? 0, 25))
-    if (work.value?.payments) work.value.payments = work.value.payments.filter(p => p.debtId !== debtId)
-}
-
-function payOnPaydays (debtId: number) {
-    setSetting(debtId, 'plannedPayment', null)
-    const first = preview.value?.rows.find(r => !r.extra)
-    const d = preview.value?.debts.find(x => x.debtId === debtId)
-    if (first && d && work.value?.payments) setPayment(debtId, first.date, Math.max(d.minimumPayment, 25))
-}
-
-
-// The "never get paid off" warning is said above, naming the debts
-const warnings = computed(() => preview.value?.warnings.filter(w => !w.startsWith('Add your paycheck') && !w.includes('never get paid off')) ?? [])
-const neverPaid = computed(() => preview.value?.neverPaysOff ? preview.value.debts.filter(d => d.balance > 0 && !d.paidOffMonth && !d.clearedOn) : [])
-
-function longDate (iso: string) {
-    return `${shortDate(iso)}, ${iso.slice(0, 4)}`
-}
-
-const stepOneAnswer = computed(() => {
-    const p = preview.value
-    if (!p) return ''
-    if (!p.debts.length) return 'No debts to pay off. Step 2 is all about your paycheck.'
-    const parts: string[] = []
-    for (const d of paydayDebts.value) {
-        parts.push(d.clearedOn ? `${d.name} is clear on ${dayDate(d.clearedOn)}.` : `${d.name} isn’t clear yet at these payments.`)
-    }
-    for (const d of monthlyDebts.value) {
-        const amount = settingsOf(d.debtId)?.plannedPayment ?? 0
-        const from = settingsOf(d.debtId)?.startMonth
-        parts.push(`${d.name}: ${target(amount)} a month${from ? ` from ${monthLabel(from.slice(0, 7))}` : ''}${d.paidOffMonth ? `, paid off in ${monthLabel(d.paidOffMonth.slice(0, 7))}` : ''}${d.stillOwedAtDeadline ? `, but ${target(d.stillOwedAtDeadline)} would still be owed at its deadline` : ''}.`)
-    }
-    if (p.lastPayment) parts.push(`Debt-free after ${longDate(p.lastPayment)}.`)
-    else if (p.neverPaysOff) parts.push('At these payments the debts don’t get paid off.')
-    return parts.join(' ')
+const linked = computed(() => (debts.data?.debts ?? []).filter(d => d.source === 'Linked' && d.cardJob !== 'PayInFull'))
+const toSetUp = computed(() => linked.value.filter(d => d.isActive && !d.detailsConfirmed && (d.accountType === 'loan' || d.cardJob === 'PayingDown')))
+const leftOut = computed(() => linked.value.filter(d => !d.isActive))
+/** Linked cards and loans no set-up debt follows yet */
+const followable = computed(() => {
+    const taken = new Set(linked.value.filter(d => d.isActive && d.detailsConfirmed).map(d => d.financialAccountId))
+    return (s.value?.accounts ?? []).filter(a => (a.type === 'loan' || (a.type === 'credit' && a.cardJob !== 'PayInFull')) && !taken.has(a.financialAccountId))
 })
 
-const stepOneSays = computed(() => preview.value?.lastPayment ? `debt-free ${monthLabel(preview.value.lastPayment.slice(0, 7))}` : '')
-
-// ---- step 2 ----
-
-const stepTwoAnswer = computed(() => {
-    const p = preview.value
-    if (!p || !p.rows.length) return 'Add your paycheck to see what each one leaves you.'
-    const s = p.steady ?? p.free
-    if (!s) return ''
-    const from = monthLabel(s.date.slice(0, 7))
-    let text = `From ${from}, each paycheck: ${target(s.toDebt)} to debt, ${target(s.bills)} to bills, and ${target(s.left)} left to spend. A third paycheck in a month is all yours.`
-    if (p.free && p.lastPayment) text += ` After ${longDate(p.lastPayment)}, nothing goes to debt and each paycheck leaves ${target(p.free.left)}.`
-    return text
-})
-
-const suggestions = computed(() => (plan.value?.suggestions ?? []).filter(s => !(work.value?.bills ?? []).some(b => b.categoryId === s.categoryId)))
-const billCategories = computed(() => (plan.value?.categories ?? []).filter(c => !(work.value?.bills ?? []).some(b => b.categoryId === c.categoryId)))
-
-function addBill (categoryId: number, name: string, amount: number) {
-    if (!work.value) return
-    work.value.bills ??= []
-    if (!work.value.bills.some(b => b.categoryId === categoryId)) work.value.bills.push({ categoryId, name, amount })
-}
-
-function addNewBill () {
-    const c = plan.value?.categories.find(x => x.categoryId === newBill.value.categoryId)
-    if (!c || !newBill.value.amount) return
-    addBill(c.categoryId, c.name, newBill.value.amount)
-    newBill.value = { categoryId: null, amount: null }
-}
-
-function removeBill (categoryId: number) {
-    if (work.value?.bills) work.value.bills = work.value.bills.filter(b => b.categoryId !== categoryId)
-}
-
-// ---- plain words ----
-
-function merge (draft: AssistantDraft) {
-    if (!work.value || !plan.value) return ''
-    const { changed } = mergeDraft(work.value, plan.value.saved, draft, thisMonth)
-    return changed ? `Updated in your plan below (${changed} ${changed === 1 ? 'change' : 'changes'}). It isn’t saved until Plan complete.` : ''
-}
-
-/** Something was saved on its own (a new debt): pick it up without losing what's been edited here */
-async function reloadKeepingEdits () {
-    const before = work.value
-    await load()
-    if (!before || !work.value) return
-    const known = new Set((before.debts ?? []).map(d => d.debtId))
-    work.value = {
-        ...before,
-        debts: [...(before.debts ?? []), ...(work.value.debts ?? []).filter(d => !known.has(d.debtId))],
-        payments: [...(before.payments ?? []), ...(work.value.payments ?? []).filter(p => !known.has(p.debtId))],
-    }
-}
-
-// ---- saving ----
-
-async function save () {
-    if (!work.value) return
-    if (!payReady.value) {
-        saveError.value = 'Enter your paycheck first: a payday and your take-home amount.'
-        return
-    }
-    saving.value = true
-    saveError.value = null
-    const response = await paycheckPlanService.save(sendable()!)
-    saving.value = false
-    const outcome = response.data?.outcome
-    if (!response.success || (outcome !== 'done' && outcome !== 'unchanged')) {
-        saveError.value = response.statusCode === 400 || response.statusCode === 409
-            ? (response.errorMessage || response.data?.message || 'Something in the plan isn’t right yet.')
-            : response.statusCode === 403 ? 'Changing the plan needs edit access to the budget.' : (response.data?.message ?? 'Your plan couldn’t be saved. Nothing was changed.')
-        return
-    }
-    router.push({ path: '/payoff', query: outcome === 'done' ? { saved: response.data.draft.id } : {} })
-}
-
-function reset () {
-    if (plan.value) work.value = clone(plan.value.saved)
-}
-
-function go (id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function debtLine (d: Debt) {
+    const later = d.startMonth && d.startMonth > localToday()
+    const pay = `${exact(d.plannedPayment ?? d.minimumPayment)} a month${later ? ` from ${monthOf(d.startMonth!)}, ${exact(d.minimumPayment)} until then` : ''}`
+    const rate = d.promoApr !== null && d.promoEndsOn ? `${d.promoApr}% until ${monthOf(d.promoEndsOn)}` : `${d.apr}%`
+    return `${dollars(d.balance)} owed, ${pay}, ${rate}`
 }
 </script>
 
 <style scoped>
-.body {
-    max-width: 1100px;
+.say ul {
+    padding-left: 18px;
+    list-style: disc;
 }
 
-.hero-title {
-    font-size: clamp(1.6rem, 1.5vw + 1rem, 2.2rem);
-    line-height: 1.1;
+.month {
+    max-width: 190px;
 }
 
-.hero-label {
-    opacity: 0.72;
-    max-width: 720px;
-}
-
-.stepbar {
-    position: sticky;
-    top: 64px;
-    z-index: 3;
-    background: rgb(var(--v-theme-background));
-    border-top: 1px solid rgb(var(--v-theme-border));
-    border-bottom: 2px solid rgb(var(--v-theme-rule));
-}
-
-.step {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    color: inherit;
-    text-decoration: none;
-}
-
-.step .num {
-    display: inline-grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    font-size: 12px;
-    color: rgb(var(--v-theme-background));
-    background: rgb(var(--v-theme-rule));
-}
-
-.step .val {
-    font-weight: 400;
-    font-size: 12px;
-    color: rgb(var(--v-theme-primary));
-}
-
-.step--done {
-    color: rgb(var(--v-theme-subtle));
-}
-
-section[id] {
-    scroll-margin-top: 130px;
-}
-
-.eyebrow {
-    color: rgb(var(--v-theme-primary));
-    letter-spacing: 0.08em;
-}
-
-.answer {
-    max-width: 760px;
-}
-
-.card {
-    border: 1px solid rgb(var(--v-theme-border));
-    background: rgb(var(--v-theme-surface));
-}
-
-.head {
-    border-bottom: 1px solid rgb(var(--v-theme-border));
-}
-
-.foot {
-    border-top: 1px solid rgb(var(--v-theme-border));
-}
-
-summary {
-    cursor: pointer;
-}
-
-.scroll {
-    overflow-x: auto;
-}
-
-.table {
-    width: 100%;
-    min-width: 640px;
-    border-collapse: collapse;
-}
-
-.table th {
-    font-weight: 500;
-    text-align: left;
-    padding: 8px 12px 8px 0;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.table td {
-    padding: 8px 12px 8px 0;
-    border-top: 1px solid rgb(var(--v-theme-border));
-    vertical-align: middle;
-}
-
-.table tr.notes td {
-    border-top: 0;
-    padding-top: 0;
-}
-
-.table .text-right {
-    text-align: right;
-}
-
-.pay-in {
-    width: 130px;
-}
-
-.f-name {
-    min-width: 200px;
-    max-width: 260px;
-}
-
-.f-freq {
-    min-width: 230px;
+.add {
+    flex: 1 1 200px;
     max-width: 280px;
 }
 
-.f-date {
-    width: 180px;
+input:not([type='checkbox']),
+select {
+    height: 42px;
+    padding: 0 8px;
+    border: 1px solid rgb(var(--v-theme-subtle));
+    background: rgb(var(--v-theme-background));
+    color: rgb(var(--v-theme-on-background));
+    font: inherit;
+    font-variant-numeric: tabular-nums;
 }
 
-.f-amount {
-    width: 170px;
+select {
+    appearance: auto;
+    max-width: 100%;
 }
 
-.done {
-    background: rgb(var(--v-theme-inverse));
-    color: rgb(var(--v-theme-inverse-ink));
+option {
+    background: rgb(var(--v-theme-background));
+}
+
+:is(input, select):focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
+}
+
+.money-in {
+    position: relative;
+    display: inline-block;
+}
+
+.money-in::before {
+    content: '$';
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: rgb(var(--v-theme-subtle));
+}
+
+.money-in input {
+    width: 100px;
+    padding-left: 21px !important;
+}
+
+.short {
+    width: 62px;
+}
+
+.set td {
+    padding-block: 7px;
+    white-space: normal;
+}
+
+.set :is(th, td) {
+    text-align: left !important;
+}
+
+.set select {
+    width: 210px;
+}
+
+.ln {
+    align-items: center;
+}
+
+.stack {
+    flex-wrap: wrap;
+}
+
+.stack select {
+    max-width: 240px;
+}
+
+/* On a phone each category is its own block, with the column names beside the boxes */
+@media (max-width: 700px) {
+    .set thead {
+        display: none;
+    }
+
+    .set tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 12px;
+        padding: 12px 0;
+        border-top: 1px solid rgb(var(--v-theme-border));
+    }
+
+    .set td {
+        padding: 0 !important;
+        border: 0 !important;
+        text-align: left !important;
+    }
+
+    .set td:empty {
+        display: none;
+    }
+
+    .set td:first-child {
+        grid-column: 1 / -1;
+        font-weight: 600;
+    }
+
+    .set td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.875rem;
+        color: rgb(var(--v-theme-subtle));
+    }
+
+    .set :is(select, input) {
+        width: 100%;
+    }
+
+    .money-in {
+        display: block;
+    }
+
+    .money-in::before {
+        top: auto;
+        bottom: 9px;
+        transform: none;
+    }
 }
 </style>

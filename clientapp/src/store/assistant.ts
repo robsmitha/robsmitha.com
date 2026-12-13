@@ -11,7 +11,7 @@ import assistantService, {
 } from '@/services/assistant.service'
 import { useTransactionsStore } from '@/store/transactions'
 import { useBudgetStore } from '@/store/budget'
-import plannerService, { type ConversationSummary } from '@/services/planner.service'
+import historyService, { type ConversationSummary } from '@/services/history.service'
 
 export type AssistantMessage =
   | { id: number, role: 'user', text: string }
@@ -89,14 +89,14 @@ export const useAssistantStore = defineStore('assistant', {
     },
 
     async fetchConversations () {
-      const response = await plannerService.listHistory()
+      const response = await historyService.listHistory()
       this.conversations = response.success && Array.isArray(response.data) ? response.data : []
     },
 
     /** An earlier conversation, as it was shown. Asking again continues it. Old proposal cards show how they ended. */
     async openConversation (conversationId: string) {
       if (this.sending || this.busyActionId) return
-      const response = await plannerService.getConversation(conversationId)
+      const response = await historyService.getConversation(conversationId)
       if (!response.success || !Array.isArray(response.data?.messages)) return
       this.messages = []
       this.notes = {}
@@ -112,13 +112,13 @@ export const useAssistantStore = defineStore('assistant', {
     },
 
     async deleteConversation (conversationId: string) {
-      await plannerService.deleteConversation(conversationId)
+      await historyService.deleteConversation(conversationId)
       this.conversations = (this.conversations ?? []).filter(c => c.id !== conversationId)
       if (this.conversationId === conversationId) this.conversationId = null
     },
 
     async setKeepHistory (keep: boolean) {
-      const response = await plannerService.setKeepHistory(keep)
+      const response = await historyService.setKeepHistory(keep)
       if (response.success && this.usage) this.usage = { ...this.usage, keepsHistory: keep }
     },
 

@@ -1,25 +1,8 @@
 <template>
-    <PageHero eyebrow="> finance / accounts" tone="teal" art="ribbon" compact>
-        <h1 class="hero-title font-weight-bold mb-2">Accounts &amp; connections</h1>
-        <p class="hero-text mb-5">Banks linked through Plaid. New transactions arrive on their own; you can also sync a bank by hand.</p>
-        <div class="d-flex flex-wrap align-center ga-8">
-            <div v-for="s in stats" :key="s.label">
-                <span class="font-mono text-h6 font-weight-bold d-block" :class="s.attention ? 'text-warning' : ''">{{ s.value }}</span>
-                <span class="font-mono text-caption hero-label">{{ s.label }}</span>
-            </div>
-            <v-btn
-                color="hero-ink" variant="flat" rounded="pill" class="text-none" prepend-icon="mdi-plus"
-                :loading="opening?.mode === 'add'" @click="open('add')"
-            >
-                Link a bank
-            </v-btn>
-        </div>
-    </PageHero>
-
-    <v-container class="admin-body py-8 d-flex flex-column ga-5">
-        <v-alert v-if="store.error" type="warning" variant="tonal" closable density="compact" @click:close="store.clearError()">
-            {{ store.error }}
-        </v-alert>
+    <MoneyPage title="Accounts" :sub="sub" :error="store.error">
+        <template #actions>
+            <v-btn color="primary" prepend-icon="mdi-plus" :loading="opening?.mode === 'add'" @click="open('add')">Link a bank</v-btn>
+        </template>
 
         <template v-if="store.connections === undefined">
             <v-skeleton-loader v-for="i in 2" :key="i" type="list-item-avatar-two-line, divider, list-item-two-line, list-item-two-line" class="skeleton" />
@@ -74,10 +57,11 @@
                         </tbody>
                     </v-table>
                 </div>
-                <p class="text-caption text-subtle mt-2 mb-0">"Plaid update" means the bank told us new data was ready. "−1" is usually a pending charge that posted or dropped off.</p>
+                <p class="dim mt-2">"Plaid update" means the bank told us new data was ready. "−1" is usually a pending charge that posted or dropped off.</p>
             </section>
+            <p class="dim">After linking a card or loan, say what it’s for in <router-link class="link" to="/plan">Plan settings</router-link>.</p>
         </template>
-    </v-container>
+    </MoneyPage>
 
     <v-dialog :model-value="!!removing" max-width="480" @update:model-value="v => { if (!v) removing = null }">
         <v-card v-if="removing" color="surface" rounded="lg" class="pa-2">
@@ -130,17 +114,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => clearInterval(timer))
 
-type Stat = { label: string, value: string | number, attention?: boolean }
-
-const stats = computed((): Stat[] => {
-    const list = store.connections
-    if (!list) return [{ label: 'Banks', value: '—' }, { label: 'Accounts', value: '—' }]
-    const attention = list.filter(c => !['healthy', 'syncing'].includes(c.status)).length
-    return [
-        { label: 'Banks', value: list.length },
-        { label: 'Accounts', value: list.reduce((n, c) => n + c.accounts.length, 0) },
-        ...(attention ? [{ label: 'Need attention', value: attention, attention: true }] : []),
-    ]
+const sub = computed(() => {
+    const attention = (store.connections ?? []).filter(c => !['healthy', 'syncing'].includes(c.status)).length
+    return attention
+        ? `${attention} bank${attention === 1 ? ' needs' : 's need'} attention. Its charges aren’t arriving.`
+        : 'New transactions arrive on their own. You can also sync a bank by hand.'
 })
 
 const triggerLabel: Record<string, string> = {
@@ -173,31 +151,11 @@ async function confirmRemove () {
 </script>
 
 <style scoped>
-.admin-body {
-    max-width: 1100px;
-}
-
-.hero-title {
-    font-size: clamp(1.6rem, 1.5vw + 1rem, 2.2rem);
-    line-height: 1.1;
-}
-
-.hero-text {
-    max-width: 52ch;
-    opacity: 0.82;
-}
-
-.hero-label {
-    opacity: 0.7;
-}
-
 .empty-state {
-    border-radius: 12px;
     border: 1px dashed rgb(var(--v-theme-border));
 }
 
 .activity {
-    border-radius: 12px;
     border: 1px solid rgb(var(--v-theme-border));
     background: rgb(var(--v-theme-surface));
 }
@@ -207,7 +165,6 @@ async function confirmRemove () {
 }
 
 .skeleton {
-    border-radius: 12px;
     border: 1px solid rgb(var(--v-theme-border));
     background: rgb(var(--v-theme-surface));
 }

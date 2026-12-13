@@ -9,11 +9,11 @@
             <div class="min-width-0 flex-grow-1">
                 <div class="d-flex flex-wrap align-center ga-2">
                     <h2 class="text-h6 text-high-emphasis">{{ connection.institutionName }}</h2>
-                    <v-chip :color="status.color" size="small" variant="tonal" :prepend-icon="status.icon" class="font-mono">
+                    <v-chip :color="status.color" size="small" variant="tonal" :prepend-icon="status.icon">
                         {{ status.label }}
                     </v-chip>
                 </div>
-                <p class="font-mono text-caption text-subtle mb-0">{{ syncedText }}</p>
+                <p class="text-caption text-subtle mb-0">{{ syncedText }}</p>
             </div>
 
             <div class="d-flex flex-wrap align-center ga-2">
@@ -33,7 +33,7 @@
                     :loading="isOpening('accounts')" @click="$emit('manage-accounts')"
                 >Add new accounts</v-btn>
 
-                <span v-if="cooldownText" class="font-mono text-caption text-subtle">{{ cooldownText }}</span>
+                <span v-if="cooldownText" class="text-caption text-subtle">{{ cooldownText }}</span>
                 <v-btn
                     variant="outlined" rounded="pill" class="text-none" prepend-icon="mdi-sync"
                     :disabled="!canSync" :loading="syncing" @click="$emit('sync')"
@@ -62,9 +62,9 @@
                 <v-icon size="18" class="text-subtle flex-shrink-0">{{ accountIcon(account) }}</v-icon>
                 <div class="min-width-0 flex-grow-1">
                     <span class="d-block text-body-2 text-high-emphasis text-truncate">{{ account.name }}</span>
-                    <span class="font-mono text-caption text-subtle">
-                        {{ account.subtype ?? account.type }}<template v-if="account.mask"> · ••{{ account.mask }}</template>
-                        <template v-if="account.creditLimit"> · {{ currency(account.creditLimit) }} limit</template>
+                    <span class="text-caption text-subtle">
+                        {{ account.subtype ?? account.type }}<template v-if="account.mask"> ••{{ account.mask }}</template>
+                        <template v-if="account.creditLimit">, {{ currency(account.creditLimit) }} limit</template>
                     </span>
                 </div>
                 <v-select
@@ -75,7 +75,7 @@
                     :aria-label="`How ${account.name} counts`"
                     @update:model-value="(role: BudgetRole) => $emit('role-change', account.financialAccountId, role)"
                 />
-                <span class="font-mono text-body-2 text-high-emphasis balance">
+                <span class="text-body-2 text-high-emphasis balance">
                     {{ account.currentBalance != null ? currency(account.currentBalance, account.isoCurrencyCode) : '—' }}
                 </span>
             </li>
@@ -173,11 +173,8 @@ function currency (amount: number, code?: string | null) {
 
 <style scoped>
 .connection {
-    border-radius: 12px;
     border: 1px solid rgb(var(--v-theme-border));
-    background:
-        radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
-        rgb(var(--v-theme-surface));
+    background: rgb(var(--v-theme-surface));
 }
 
 .connection--attention {
@@ -191,7 +188,6 @@ function currency (amount: number, code?: string | null) {
 .badge {
     width: 44px;
     height: 44px;
-    border-radius: 12px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -208,7 +204,6 @@ function currency (amount: number, code?: string | null) {
 }
 
 .status-note {
-    border-radius: 8px;
     border: 1px solid rgba(var(--status), 0.35);
     background: rgba(var(--status), 0.08);
     color: rgb(var(--v-theme-on-surface));

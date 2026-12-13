@@ -28,15 +28,15 @@ const routes = [
     component: repo,
     props: true
   },
-  // The old per-budget pages and /spending were replaced by the dashboard and monthly budget (Phase 3)
-  { path: '/spending', redirect: '/dashboard' },
+  // Pages that were replaced. Payday took over from the dashboard, and Debt from the payoff plan (docs/payday-plan.md)
+  { path: '/dashboard', redirect: '/payday' },
+  { path: '/spending', redirect: '/payday' },
+  { path: '/views/:id?', redirect: '/payday' },
   { path: '/budget/:budgetId/:rest(.*)*', redirect: '/budget' },
-  // Build a plan and the Payoff plan replaced the payoff and budget planners, Debt, Cards and Views (docs/paycheck-plan.md D1, D6)
-  { path: '/debt', redirect: '/payoff' },
-  { path: '/cards', redirect: '/payoff' },
+  { path: '/payoff', redirect: '/debt' },
+  { path: '/cards', redirect: '/debt' },
   { path: '/plan/debt', redirect: '/plan' },
   { path: '/plan/budget', redirect: '/plan' },
-  { path: '/views/:id?', redirect: '/dashboard' },
   {
     path: '/search/:serialNumber?',
     name: 'search',

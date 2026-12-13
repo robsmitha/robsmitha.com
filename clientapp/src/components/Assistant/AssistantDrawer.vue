@@ -112,7 +112,6 @@
                 </div>
                 <p class="text-caption text-subtle text-center mt-2 mb-0">
                     Reads only your linked accounts. Changes happen only when you confirm them.
-                    <router-link :to="planLink" class="text-primary" @click="store.toggle(false)">Plan something bigger</router-link>
                 </p>
             </form>
         </div>
@@ -125,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useAssistantStore } from '@/store/assistant'
@@ -138,9 +137,6 @@ const { smAndDown, width } = useDisplay()
 
 const draft = ref('')
 const showHistory = ref(false)
-
-/** A request too big for the drawer goes to Plan, with what's typed so far filled in */
-const planLink = computed(() => draft.value.trim() ? { path: '/plan', query: { q: draft.value.trim() } } : '/plan')
 
 function toggleHistory () {
     showHistory.value = !showHistory.value
@@ -157,16 +153,17 @@ const scroller = ref<HTMLElement | null>(null)
 const input = ref<HTMLTextAreaElement | null>(null)
 
 const suggestions = [
+    { title: 'Payday', questions: ['What do I pay this payday?', 'Will checking run low before my next paycheck?', 'What was left over last month?'] },
     { title: 'Spending', questions: ['How much have I spent at Starbucks total?', 'Is my grocery spending pretty steady?', 'Where did my money go last month?'] },
     { title: 'Budget', questions: ['Am I on track this month?', 'How much can I still spend on restaurants?'] },
-    { title: 'Bills, goals and debt', questions: ['Did any of my subscriptions go up?', 'Am I on track for my goals?', 'When will my debt be paid off?'] },
+    { title: 'Bills, goals and debt', questions: ['Did any of my subscriptions go up?', 'Am I on track for my goals?', 'When will my debt be paid off?', 'What if I paid $50 more a month on it?'] },
 ]
 
 // Whether the person can use it (signed in, with budget access, and switched on)
 watch(() => auth.signedIn, signedIn => { if (signedIn) store.fetchUsage() }, { immediate: true })
 
 /** Pages that tell the assistant what you were looking at */
-const Pages = ['dashboard', 'budget', 'transactions', 'goals', 'debt']
+const Pages = ['payday', 'budget', 'transactions', 'debt', 'months', 'goals', 'plan']
 
 function pageContext () {
     const page = route.path.split('/')[1] ?? ''
