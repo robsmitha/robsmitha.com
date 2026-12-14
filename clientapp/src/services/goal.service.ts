@@ -30,6 +30,9 @@ export type Goal = {
   linkedAccountName: string | null
   startingBalance: number
   isArchived: boolean
+  /** Keep saving for this while the others wait for a debt */
+  keepDuringPayoff: boolean
+  isPaused: boolean
   saved: number
   savedAtMonthStart: number
   expectedByNow: number

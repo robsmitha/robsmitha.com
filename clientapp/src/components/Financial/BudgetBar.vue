@@ -38,15 +38,13 @@ const label = computed(() => {
 <style scoped>
 .track {
     position: relative;
-    height: 8px;
-    border-radius: 999px;
-    background: rgb(var(--v-theme-border));
+    height: 10px;
+    background: rgb(var(--v-theme-surface-raised));
 }
 
 .fill {
     position: absolute;
     inset: 0 auto 0 0;
-    border-radius: 999px;
 }
 
 /* Charges still to come, drawn as stripes so the bar doesn't rely on color alone */

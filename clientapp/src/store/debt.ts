@@ -1,51 +1,61 @@
-// The debt page and the dashboard's debt card
+// The Debt page, and the debts in Plan settings
 import { defineStore } from 'pinia'
-import debtService, { type Debt, type DebtPlan, type DebtStrategy } from '@/services/debt.service'
+import debtService, { type Debt, type DebtPlan, type PayoffSettings } from '@/services/debt.service'
+import { message } from '@/store/payday'
 
-const message = (text: string | undefined, fallback: string) => text?.replace(/^[A-Za-z.]+: /, '') || fallback
+let ticket = 0
 
 export const useDebtStore = defineStore('debt', {
   state: () => ({
     data: null as DebtPlan | null,
-    /** What-if extra per month (not saved) */
-    extra: 0,
+    /** A payment being tried out, not saved */
+    attempt: null as { debtId: number, payment: number } | null,
     loading: false,
     error: null as string | null,
   }),
   getters: {
-    /** The latest month of plan vs. actual, for the headline status */
-    latest: (state) => state.data?.history.at(-1) ?? null,
+    /** The debts being paid down, in the plan's order */
+    planned: (state): Debt[] => (state.data?.payday?.debtIds ?? []).map(id => state.data!.debts.find(d => d.debtId === id)).filter((d): d is Debt => !!d),
   },
   actions: {
     async fetch () {
+      // Typing a payment can ask twice; only the latest answer counts
+      const mine = ++ticket
       this.loading = true
-      const response = await debtService.getPlan(this.extra)
+      const response = await debtService.getPlan(this.attempt)
+      if (mine !== ticket) return
       this.loading = false
       if (!response.success || !Array.isArray(response.data?.debts)) {
-        this.error = 'The debt plan couldn’t be loaded. Try again in a moment.'
+        this.error = 'Your debts couldn’t be loaded. Try again in a moment.'
         return
       }
       this.error = null
       this.data = response.data
     },
 
-    async saveDebt (debt: Partial<Debt>): Promise<string | null> {
-      const response = await debtService.saveDebt(debt)
-      if (!response.success) return message(response.errorMessage, 'That debt couldn’t be saved.')
-      await this.fetch()
-      return null
-    },
-
-    async removeDebt (id: number) {
-      await debtService.removeDebt(id)
+    async tryPayment (attempt: { debtId: number, payment: number } | null) {
+      this.attempt = attempt
       await this.fetch()
     },
 
-    async savePlan (monthlyAmount: number, strategy: DebtStrategy, customOrder: number[] | null): Promise<string | null> {
-      const response = await debtService.savePlan(monthlyAmount, strategy, customOrder)
-      if (!response.success) return message(response.errorMessage, 'The plan couldn’t be saved.')
+    /** Saves what's known about a debt, then how it's paid; returns an error message or null */
+    async save (debt: Partial<Debt>, settings: Omit<PayoffSettings, 'debtId'>): Promise<string | null> {
+      const saved = await debtService.saveDebt(debt)
+      if (!saved.success) return message(saved.errorMessage, 'That debt couldn’t be saved.')
+      return this.saveSettings({ ...settings, debtId: debt.debtId || saved.data.debtId })
+    },
+
+    async saveSettings (settings: PayoffSettings): Promise<string | null> {
+      const response = await debtService.savePayoffSettings(settings)
+      this.attempt = null
       await this.fetch()
-      return null
+      return response.success ? null : message(response.errorMessage, 'The payment couldn’t be saved.')
+    },
+
+    async remove (debtId: number): Promise<string | null> {
+      const response = await debtService.removeDebt(debtId)
+      await this.fetch()
+      return response.success ? null : 'That debt couldn’t be removed.'
     },
   },
 })

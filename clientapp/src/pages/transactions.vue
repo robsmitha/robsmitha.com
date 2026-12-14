@@ -4,29 +4,13 @@ meta:
 </route>
 
 <template>
-    <v-breadcrumbs :items="breadcrumbs" class="px-4 pt-4 font-mono text-caption"></v-breadcrumbs>
+    <MoneyPage title="Transactions" sub="Card payments and transfers aren’t counted as spending." :error="store.error">
+        <template #actions>
+            <v-btn variant="outlined" @click="manageOpen = 'categories'">Categories</v-btn>
+            <v-btn variant="outlined" @click="manageOpen = 'rules'">Rules</v-btn>
+        </template>
 
-    <PageHero eyebrow="> finance / transactions" tone="navy" art="arcs" compact>
-        <h1 class="hero-title font-weight-bold mb-4">Transactions</h1>
-        <div class="d-flex flex-wrap align-center ga-8">
-            <div v-for="s in stats" :key="s.label">
-                <span class="font-mono text-h6 font-weight-bold d-block" :class="s.warn ? 'text-warning' : ''">{{ s.value }}</span>
-                <span class="font-mono text-caption hero-label">{{ s.label }}</span>
-            </div>
-            <div class="d-flex flex-wrap ga-2">
-                <v-btn color="hero-ink" variant="outlined" rounded="pill" class="text-none" prepend-icon="mdi-tag-multiple-outline" @click="manageOpen = 'categories'">
-                    Categories
-                </v-btn>
-                <v-btn color="hero-ink" variant="outlined" rounded="pill" class="text-none" prepend-icon="mdi-format-list-checks" @click="manageOpen = 'rules'">
-                    Rules
-                </v-btn>
-            </div>
-        </div>
-    </PageHero>
-
-    <v-container class="admin-body py-6">
-        <v-alert v-if="store.error" type="warning" variant="tonal" density="compact" closable class="mb-4" @click:close="store.error = null">{{ store.error }}</v-alert>
-
+        <div>
         <!-- Filters: one row above the list -->
         <div class="filters mb-3">
             <v-text-field
@@ -38,8 +22,8 @@ meta:
             <v-select v-model="categoryId" :items="categoryFilterItems" placeholder="All categories" clearable density="compact" variant="outlined" hide-details aria-label="Category" />
         </div>
         <v-chip-group v-model="view" mandatory selected-class="text-primary" class="mb-4" aria-label="Show">
-            <v-chip v-for="v in views" :key="v.value" :value="v.value" variant="outlined" size="small" class="font-mono" filter>
-                {{ v.title }} {{ store.result?.counts[v.value] ?? '' }}
+            <v-chip v-for="v in views" :key="v.value" :value="v.value" variant="outlined" filter>
+                {{ v.title }}<template v-if="store.result"> ({{ store.result.counts[v.value] }})</template>
             </v-chip>
         </v-chip-group>
 
@@ -55,59 +39,66 @@ meta:
                     <v-btn size="small" variant="text" class="text-none" @click="checked = []">Clear</v-btn>
                 </div>
 
-                <div class="list" :class="{ 'list--refreshing': store.loading && store.result }" role="table" aria-label="Transactions" :aria-busy="store.loading">
+                <div class="list" :class="{ 'list--refreshing': store.loading && store.result }" :aria-busy="store.loading">
                     <!-- Shown on every load; the rows stay put (faded) while new results come in -->
                     <v-progress-linear :active="store.loading" indeterminate color="primary" height="3" absolute location="top" aria-label="Loading transactions" />
                     <div v-if="store.loading && !store.result" class="pa-4">
                         <v-skeleton-loader v-for="i in 6" :key="i" type="list-item-two-line" />
                     </div>
-                    <p v-else-if="!store.result?.items.length" class="pa-6 text-body-2 text-subtle text-center mb-0">No transactions match these filters.</p>
+                    <p v-else-if="!store.result?.items.length" class="say" :class="{ 'say--good': store.view === 'needsLook' }">
+                        {{ store.view === 'needsLook' ? 'Nothing needs a look. Every charge has a category and is on the card you expected.' : 'No transactions match these filters.' }}
+                    </p>
                     <div
                         v-for="t in store.result?.items ?? []"
                         v-else
                         :key="t.id"
                         class="row"
-                        :class="{ 'row--selected': store.selectedId === t.id, 'row--muted': !t.isCounted }"
-                        role="row"
-                        tabindex="0"
+                        :class="{ 'row--selected': store.selectedId === t.id, 'row--muted': !t.isCounted, 'row--look': needsCategory(t) || t.expectedAccount }"
                         @click="select(t)"
-                        @keydown.enter="select(t)"
                     >
                         <v-checkbox-btn
                             :model-value="checked.includes(t.id)" density="compact" class="check" :aria-label="`Select ${t.merchant_name || t.name}`"
                             @click.stop @update:model-value="(v: boolean) => toggleChecked(t.id, v)"
                         />
-                        <span class="font-mono text-caption text-subtle date">{{ moment(t.date).format('MMM D') }}</span>
+                        <span class="dim date">{{ moment(t.date).format('MMM D') }}</span>
                         <span class="min-width-0 merchant">
-                            <span class="d-block text-truncate text-high-emphasis">
-                                {{ t.merchant_name || t.name }}
-                                <v-chip v-if="t.pending" size="x-small" color="info" variant="tonal" class="ml-1 font-mono">Pending</v-chip>
+                            <button type="button" class="open text-truncate" :aria-label="`${t.merchant_name || t.name}, open details`" @click.stop="select(t)">{{ t.merchant_name || t.name }}</button>
+                            <span class="d-block dim">
+                                {{ t.account.name }}{{ t.pending ? ', pending' : '' }}
+                                <template v-if="t.expectedAccount">
+                                    <span class="text-error">Expected on {{ t.expectedAccount }}</span>
+                                    <button type="button" class="link ml-2" :disabled="saving === t.id" @click.stop="fine(t)">It’s fine</button>
+                                </template>
                             </span>
-                            <span class="d-block text-truncate font-mono text-caption text-subtle">{{ t.name }}</span>
                         </span>
+                        <!-- Spending gets its category right here; everything else opens the details -->
                         <span class="min-width-0 category">
-                            <v-chip size="small" variant="tonal" :color="chipFor(t).color" class="font-mono chip-fit" :prepend-icon="chipFor(t).icon">
-                                {{ chipFor(t).label }}
-                            </v-chip>
+                            <select
+                                v-if="quick(t)" class="pick" :value="t.category?.financialCategoryId ?? ''" :disabled="saving === t.id"
+                                :aria-label="`Category for ${t.merchant_name || t.name}`" @click.stop @change="pick(t, $event)"
+                            >
+                                <option v-if="!t.category" value="" disabled>Choose a category</option>
+                                <option v-if="t.category?.isArchived" :value="t.category.financialCategoryId">{{ t.category.name }}</option>
+                                <option v-for="c in activeCategories" :key="c.financialCategoryId" :value="c.financialCategoryId">{{ c.name }}</option>
+                            </select>
+                            <span v-else class="dim">{{ labelFor(t) }}</span>
                         </span>
-                        <span class="d-none d-md-block font-mono text-caption text-muted text-truncate account">
-                            {{ t.account.name }}<template v-if="t.account.mask"> ••{{ t.account.mask }}</template>
-                        </span>
-                        <span class="font-mono text-right amount" :class="t.amount < 0 ? 'text-success' : 'text-high-emphasis'">{{ money(t.amount) }}</span>
+                        <span class="num text-right amount" :class="{ 'text-success': t.amount < 0 }">{{ money(t.amount) }}</span>
                     </div>
                 </div>
 
                 <div v-if="store.pageCount > 1" class="d-flex justify-center mt-4">
                     <v-pagination v-model="page" :length="store.pageCount" density="comfortable" :total-visible="6" />
                 </div>
-                <p class="text-caption text-subtle mt-3">Charges are positive and money in is negative, as on your statements. Faded rows aren’t counted in budgets.</p>
+                <p class="dim mt-3">Money in shows with a minus sign, and faded ones aren’t counted in your budget. Choose one to split it, add a note, or change how it counts.</p>
             </div>
 
             <div v-if="store.selected && lgAndUp" class="detail-col">
                 <TransactionDetail :transaction="store.selected" :categories="store.categories" @close="store.selectedId = null" @saved="notify" />
             </div>
         </div>
-    </v-container>
+        </div>
+    </MoneyPage>
 
     <!-- On smaller screens the details open as a sheet -->
     <v-bottom-sheet :model-value="!!store.selected && !lgAndUp" scrollable @update:model-value="v => { if (!v) store.selectedId = null }">
@@ -135,16 +126,11 @@ import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import moment from 'moment'
 import { useTransactionsStore } from '@/store/transactions'
 import { useConnectionsStore } from '@/store/connections'
-import type { Transaction, TransactionView, Treatment } from '@/services/transaction.service'
+import type { Transaction, TransactionUpdate, TransactionView, Treatment } from '@/services/transaction.service'
 
 const store = useTransactionsStore()
 const connections = useConnectionsStore()
 const { lgAndUp } = useDisplay()
-
-const breadcrumbs = [
-    { title: 'HOME', disabled: false, to: '/' },
-    { title: 'TRANSACTIONS', disabled: true },
-]
 
 const manageOpen = ref<'rules' | 'categories' | null>(null)
 const checked = ref<number[]>([])
@@ -162,8 +148,8 @@ function linkedFilters (q: LocationQuery) {
     const linkedCategory = q.category !== undefined && Number.isInteger(Number(q.category)) ? Number(q.category) : null
     const linkedText = typeof q.q === 'string' ? q.q.slice(0, 80) : null
     // The assistant's totals count spending only, so its links open that view and the counts agree
-    const linkedView: TransactionView = q.view === 'spending' ? 'spending' : 'all'
-    if (linkedMonth === null && linkedCategory === null && linkedText === null) return null
+    const linkedView = (['spending', 'needsLook', 'notCounted'] as const).find(v => v === q.view) ?? 'all'
+    if (linkedMonth === null && linkedCategory === null && linkedText === null && linkedView === 'all') return null
     return { q: linkedText ?? '', accountId: null, view: linkedView, page: 1, month: linkedMonth ?? store.month, categoryId: linkedCategory }
 }
 const initial = linkedFilters(route.query)
@@ -228,40 +214,44 @@ const categoryFilterItems = computed(() => [
 
 const views: { title: string, value: TransactionView }[] = [
     { title: 'All', value: 'all' },
+    { title: 'Needs a look', value: 'needsLook' },
     { title: 'Spending', value: 'spending' },
     { title: 'Not counted', value: 'notCounted' },
-    { title: 'Needs review', value: 'review' },
     { title: 'Pending', value: 'pending' },
 ]
 
-const stats = computed(() => {
-    const r = store.result
-    return [
-        { label: 'Shown', value: r ? r.counts.all : '—' },
-        { label: 'Counted as spending', value: r ? money(r.countedTotal) : '—' },
-        { label: 'Pending', value: r ? r.counts.pending : '—' },
-        { label: 'Needs review', value: r ? r.counts.review : '—', warn: !!r?.counts.review },
-    ]
-})
+const quick = (t: Transaction) => t.treatment === 'Spending' && !t.splits.length
+const needsCategory = (t: Transaction) => quick(t) && t.isCounted && !t.category
 
-const treatmentChip: Record<Treatment, { label: string, color: string, icon: string }> = {
-    Spending: { label: '', color: 'subtle', icon: '' },
-    Refund: { label: 'Refund', color: 'success', icon: 'mdi-cash-refund' },
-    Transfer: { label: 'Transfer', color: 'subtle', icon: 'mdi-bank-transfer' },
-    CardPayment: { label: 'Card payment', color: 'subtle', icon: 'mdi-credit-card-check-outline' },
-    Income: { label: 'Income', color: 'info', icon: 'mdi-cash-plus' },
-    Hidden: { label: 'Hidden', color: 'subtle', icon: 'mdi-eye-off-outline' },
+const treatmentNames: Record<Treatment, string> = { Spending: 'Spending', Refund: 'Refund', Transfer: 'Transfer', CardPayment: 'Card payment', Income: 'Income', Hidden: 'Hidden' }
+
+function labelFor (t: Transaction) {
+    if (t.splits.length) return `Split ${t.splits.length} ways`
+    return t.treatment === 'Refund' && t.category ? `Refund, ${t.category.name}` : treatmentNames[t.treatment]
 }
 
-function chipFor (t: Transaction): { label: string, color: string, icon: string | undefined } {
-    if (t.treatment !== 'Spending') {
-        const chip = treatmentChip[t.treatment]
-        return { ...chip, label: t.treatment === 'Refund' && t.category ? `Refund · ${t.category.name}` : chip.label }
-    }
-    if (t.splits.length) return { label: `Split · ${t.splits.length}`, color: 'subtle', icon: 'mdi-call-split' }
-    if (!t.category) return { label: 'Needs a category', color: 'warning', icon: 'mdi-help-circle-outline' }
-    return { label: t.category.name, color: 'subtle', icon: undefined }
+// ---- changes made right on a row ----
+
+const saving = ref<number | null>(null)
+
+async function change (t: Transaction, update: Omit<TransactionUpdate, 'id'>, done: string) {
+    if (saving.value) return
+    saving.value = t.id
+    const problem = await store.update({ id: t.id, ...update })
+    saving.value = null
+    if (problem) store.error = problem
+    else notify(done)
 }
+
+function pick (t: Transaction, e: Event) {
+    const box = e.target as HTMLSelectElement
+    const category = activeCategories.value.find(c => c.financialCategoryId === Number(box.value))
+    // The row shows what's saved, so a change that doesn't go through doesn't look like it did
+    box.value = String(t.category?.financialCategoryId ?? '')
+    if (category) change(t, { categoryId: category.financialCategoryId }, `${t.merchant_name || t.name} is now ${category.name}`)
+}
+
+const fine = (t: Transaction) => change(t, { accountChecked: true }, 'Got it. This one won’t be flagged again.')
 
 function select (t: Transaction) {
     store.selectedId = t.id
@@ -294,19 +284,6 @@ function money (amount: number) {
 </script>
 
 <style scoped>
-.admin-body {
-    max-width: 1200px;
-}
-
-.hero-title {
-    font-size: clamp(1.6rem, 1.5vw + 1rem, 2.2rem);
-    line-height: 1.1;
-}
-
-.hero-label {
-    opacity: 0.7;
-}
-
 .filters {
     display: grid;
     grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
@@ -340,10 +317,7 @@ function money (amount: number) {
 }
 
 .list {
-    border-radius: 12px;
-    border: 1px solid rgb(var(--v-theme-border));
-    background: rgb(var(--v-theme-surface));
-    overflow: hidden;
+    border-top: 2px solid rgb(var(--v-theme-rule));
     position: relative;
 }
 
@@ -355,17 +329,43 @@ function money (amount: number) {
 
 .row {
     display: grid;
-    grid-template-columns: 32px 52px minmax(0, 1.6fr) minmax(0, 1fr) 96px;
+    grid-template-columns: 32px 52px minmax(0, 1fr) 190px 104px;
     gap: 4px 12px;
     align-items: center;
-    padding: 10px 16px;
+    padding: 9px 10px 9px 4px;
     cursor: pointer;
 }
 
-@media (min-width: 960px) {
-    .row {
-        grid-template-columns: 32px 52px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) 104px;
-    }
+/* Needs a category, or is on a card you didn't expect */
+.row--look {
+    background: rgb(var(--v-theme-surface-raised));
+}
+
+.open {
+    display: block;
+    max-width: 100%;
+    text-align: left;
+    font-weight: 500;
+}
+
+.pick {
+    width: 100%;
+    height: 40px;
+    padding: 0 8px;
+    border: 1px solid rgb(var(--v-theme-subtle));
+    background: rgb(var(--v-theme-surface));
+    color: rgb(var(--v-theme-on-surface));
+    appearance: auto;
+}
+
+.pick:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
+}
+
+.pick option {
+    background: rgb(var(--v-theme-surface));
+    color: rgb(var(--v-theme-on-surface));
 }
 
 @media (max-width: 600px) {
@@ -389,10 +389,8 @@ function money (amount: number) {
     flex: none;
 }
 
-.row:hover,
-.row:focus-visible {
+.row:hover {
     background: rgb(var(--v-theme-surface-raised));
-    outline: none;
 }
 
 .row--selected {
@@ -404,17 +402,7 @@ function money (amount: number) {
     opacity: 0.68;
 }
 
-.chip-fit {
-    max-width: 100%;
-}
-
-.chip-fit :deep(.v-chip__content) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .bulk {
-    border-radius: 12px;
     border: 1px solid rgba(var(--v-theme-primary), 0.4);
     background: rgba(var(--v-theme-primary), 0.06);
 }

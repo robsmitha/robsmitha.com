@@ -1,10 +1,9 @@
-// The dashboard and monthly budget pages: one month at a time, plus trends, recurring charges and paychecks.
+// The monthly budget: one month at a time, plus recurring charges and paychecks.
 import { defineStore } from 'pinia'
 import budgetService, {
   type BudgetMonth,
   type IncomeStream,
   type Recurring,
-  type SpendingTrend,
   type TargetSave,
 } from '@/services/budget.service'
 
@@ -14,7 +13,6 @@ type State = {
   data: BudgetMonth | null
   loading: boolean
   error: string | null
-  trends: SpendingTrend[]
   recurring: Recurring[]
   streams: IncomeStream[]
   proposals: IncomeStream[]
@@ -32,7 +30,6 @@ export const useBudgetStore = defineStore('budget', {
     data: null,
     loading: false,
     error: null,
-    trends: [],
     recurring: [],
     streams: [],
     proposals: [],
@@ -66,9 +63,15 @@ export const useBudgetStore = defineStore('budget', {
       await this.go(d.getFullYear(), d.getMonth() + 1)
     },
 
-    /** Saves every target for the month; returns an error message or null */
-    async saveTargets (targets: TargetSave[]): Promise<string | null> {
-      const response = await budgetService.saveTargets(this.year, this.month, targets)
+    /** Saves changes to some of the month's targets and leaves the rest as they are; returns an error message or null */
+    async changeTargets (changes: TargetSave[], andLater: boolean): Promise<string | null> {
+      const data = this.data
+      // The server replaces the whole month, so it must be this month's lines that are sent back
+      if (!data || data.year !== this.year || data.month !== this.month) return 'The budget is still loading. Try again in a moment.'
+      const changed = new Set(changes.map(c => c.categoryId))
+      const kept = data.lines.filter(l => (l.target > 0 || l.rollover) && !changed.has(l.categoryId))
+        .map(l => ({ categoryId: l.categoryId, amount: l.target, rollover: l.rollover }))
+      const response = await budgetService.saveTargets(this.year, this.month, [...kept, ...changes], andLater)
       if (!response.success) return message(response.errorMessage, 'The targets couldn’t be saved.')
       await this.fetchMonth()
       return null
@@ -94,11 +97,6 @@ export const useBudgetStore = defineStore('budget', {
       if (!response.success) return message(response.errorMessage, 'Income couldn’t be saved.')
       await this.fetchMonth()
       return null
-    },
-
-    async fetchTrends (months = 6) {
-      const response = await budgetService.getTrends(months)
-      if (response.success && Array.isArray(response.data)) this.trends = response.data
     },
 
     async fetchRecurring () {

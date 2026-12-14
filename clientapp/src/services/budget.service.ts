@@ -1,4 +1,4 @@
-// Monthly budget, paychecks, recurring charges and trends (docs/budget-plan.md Phase 3)
+// Monthly budget, paychecks and recurring charges (docs/budget-plan.md Phase 3)
 import elysianClient from '@/api/elysianClient'
 import type { Treatment } from '@/services/transaction.service'
 
@@ -55,7 +55,17 @@ export type BudgetLine = {
   status: PaceStatus
   projectedOver: number | null
   nextCharge: UpcomingCharge | null
+  /** The account this category is meant to be paid from */
+  paidFromAccountId: number | null
+  paidFrom: string | null
+  dueDay: number | null
+  /** The most to ever spend in a month; the target is what's planned */
+  monthlyLimit: number | null
+  overLimit: number | null
 }
+
+/** What an account is meant to pay for; accountId is null for categories with none chosen */
+export type BudgetAccount = { accountId: number | null, name: string | null, spent: number, available: number }
 
 export type BudgetAlert = { kind: string, severity: 'error' | 'warning' | 'info', categoryId: number | null, message: string }
 
@@ -84,6 +94,11 @@ export type BudgetMonth = {
   notCounted: { cardPayments: number, cardPaymentsTotal: number, transfers: number, transfersTotal: number, refunds: number, refundsTotal: number, hidden: number }
   upcoming: UpcomingCharge[]
   alerts: BudgetAlert[]
+  /** What `committed` is made of */
+  commitments: { kind: 'Debt' | 'Goals', name: string, amount: number }[] | null
+  /** The debt that gets what isn't assigned; null means savings */
+  extraTo: string | null
+  accounts: BudgetAccount[] | null
 }
 
 export type TargetSave = { categoryId: number, amount: number, rollover: boolean }
@@ -103,8 +118,6 @@ export type Recurring = {
   treatment: Treatment
   occurrences: number
 }
-
-export type SpendingTrend = { year: number, month: number, total: number, isPartial: boolean, categories: { categoryId: number, name: string, amount: number }[] }
 
 export type IncomeStream = {
   incomeStreamId: number
@@ -129,15 +142,15 @@ export function localToday () {
 export const budgetService = {
   getMonth: (year: number, month: number) =>
     elysianClient.getData(`/api/GetBudgetMonth?year=${year}&month=${month}&today=${localToday()}`),
-  saveTargets: (year: number, month: number, targets: TargetSave[]) =>
-    elysianClient.postData('/api/SaveBudgetTargets', { year, month, targets }),
+  /** andLater makes the same changes in the months after this one that are already saved */
+  saveTargets: (year: number, month: number, targets: TargetSave[], andLater = false) =>
+    elysianClient.postData('/api/SaveBudgetTargets', { year, month, targets, andLater }),
   copyFrom: (year: number, month: number, fromYear: number, fromMonth: number) =>
     elysianClient.postData('/api/CopyBudgetTargets', { year, month, fromYear, fromMonth, averageOfLast3: false }),
   useAverage: (year: number, month: number) =>
     elysianClient.postData('/api/CopyBudgetTargets', { year, month, averageOfLast3: true }),
   setIncomeOverride: (year: number, month: number, amount: number | null) =>
     elysianClient.postData('/api/SetIncomeOverride', { year, month, amount }),
-  getTrends: (months = 6) => elysianClient.getData(`/api/GetSpendingTrends?months=${months}&today=${localToday()}`),
   getRecurring: () => elysianClient.getData(`/api/GetRecurring?today=${localToday()}`),
   getIncomeStreams: () => elysianClient.getData('/api/GetIncomeStreams'),
   saveIncomeStream: (stream: Partial<IncomeStream>) => elysianClient.postData('/api/SaveIncomeStream', stream),

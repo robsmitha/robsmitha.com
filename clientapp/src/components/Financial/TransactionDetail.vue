@@ -3,16 +3,16 @@
         <div class="d-flex align-start ga-3 mb-4">
             <div class="min-width-0 flex-grow-1">
                 <h2 class="text-subtitle-1 font-weight-bold text-high-emphasis text-truncate">{{ merchant }}</h2>
-                <p class="font-mono text-caption text-subtle mb-0 text-truncate">
-                    {{ transaction.name }} · {{ moment(transaction.date).format('MMM D') }} · {{ transaction.account.name }}<template v-if="transaction.account.mask"> ••{{ transaction.account.mask }}</template>
+                <p class="text-caption text-subtle mb-0 text-truncate">
+                    {{ transaction.name }}, {{ moment(transaction.date).format('MMM D') }}, {{ transaction.account.name }}<template v-if="transaction.account.mask"> ••{{ transaction.account.mask }}</template>
                 </p>
             </div>
-            <span class="font-mono font-weight-bold" :class="transaction.amount < 0 ? 'text-success' : 'text-high-emphasis'">{{ money(transaction.amount) }}</span>
+            <span class="font-weight-bold" :class="transaction.amount < 0 ? 'text-success' : 'text-high-emphasis'">{{ money(transaction.amount) }}</span>
         </div>
 
         <div class="d-flex align-center justify-space-between mb-2">
             <span class="label">Count it as</span>
-            <span v-if="draft.treatment === transaction.treatment" class="font-mono text-caption text-subtle">{{ sourceLabel(transaction.treatmentSource) }}</span>
+            <span v-if="draft.treatment === transaction.treatment" class="text-caption text-subtle">{{ sourceLabel(transaction.treatmentSource) }}</span>
         </div>
         <v-btn-toggle v-model="draft.treatment" mandatory density="compact" color="primary" variant="outlined" divided class="treatments mb-5">
             <v-btn v-for="t in treatments" :key="t.value" :value="t.value" size="small" class="text-none">{{ t.title }}</v-btn>
@@ -51,7 +51,7 @@
                 </div>
                 <div class="d-flex align-center justify-space-between">
                     <v-btn size="small" variant="text" color="primary" class="text-none" prepend-icon="mdi-plus" @click="draft.splits.push({ categoryId: null, amount: 0 })">Add line</v-btn>
-                    <span class="font-mono text-caption" :class="splitBalanced ? 'text-success' : 'text-warning'">
+                    <span class="text-caption" :class="splitBalanced ? 'text-success' : 'text-warning'">
                         {{ splitBalanced ? `Adds up to ${money(transaction.amount)}` : `${money(splitRemaining)} left to assign` }}
                     </span>
                 </div>
@@ -215,7 +215,7 @@ function savedMessage (update: TransactionUpdate) {
         text = `${name} saved`
     }
     if (update.createRule) {
-        text += draft.applyToPast && pastMatches.value ? ` · rule saved, ${pastMatches.value} past updated` : ' · rule saved for next time'
+        text += draft.applyToPast && pastMatches.value ? `, rule saved, ${pastMatches.value} past updated` : ', rule saved for next time'
     }
     return text
 }
@@ -235,7 +235,6 @@ function money (amount: number) {
 
 <style scoped>
 .detail {
-    border-radius: 12px;
     border: 1px solid rgb(var(--v-theme-border));
     background: rgb(var(--v-theme-surface));
 }
@@ -245,10 +244,8 @@ function money (amount: number) {
 }
 
 .label {
-    font-family: var(--font-mono, monospace);
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.875rem;
+    font-weight: 600;
     color: rgb(var(--v-theme-subtle));
 }
 
@@ -267,7 +264,6 @@ function money (amount: number) {
 }
 
 .always {
-    border-radius: 8px;
     background: rgb(var(--v-theme-surface-raised));
 }
 </style>

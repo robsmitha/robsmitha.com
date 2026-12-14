@@ -58,7 +58,7 @@ const external = [
 const admin = [
     { title: 'Users', to: '/users' },
     { title: 'Products', to: '/products' },
-    { title: 'Dashboard', to: '/dashboard' },
+    { title: 'Payday', to: '/payday' },
     { title: 'Accounts', to: '/accounts' },
 ]
 </script>

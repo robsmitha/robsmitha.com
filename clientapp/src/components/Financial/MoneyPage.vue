@@ -1,0 +1,257 @@
+<!-- The frame every money page sits in: title, one line under it, and buttons on the right. The classes the pages
+     share (panels, figures, lines, notes) are here too, so the pages look like one app. -->
+<template>
+    <div class="money">
+        <ConnectionBanner v-if="banner" />
+        <v-container class="money-body">
+            <header class="money-head">
+                <div>
+                    <div class="d-flex align-center ga-1">
+                        <slot name="before" />
+                        <h1 class="font-display">{{ title }}</h1>
+                        <slot name="after" />
+                    </div>
+                    <p v-if="sub" class="dim">{{ sub }}</p>
+                </div>
+                <div v-if="$slots.actions" class="d-flex flex-wrap align-center ga-2"><slot name="actions" /></div>
+            </header>
+            <v-alert v-if="error" type="warning" variant="tonal" density="compact" role="alert">{{ error }}</v-alert>
+            <v-skeleton-loader v-if="loading" type="article, table" />
+            <slot v-else />
+        </v-container>
+    </div>
+</template>
+
+<script setup lang="ts">
+defineProps<{
+    title: string
+    sub?: string | null
+    error?: string | null
+    /** The first load; later ones keep what's on the page */
+    loading?: boolean
+    /** Warn when a bank has stopped sending charges */
+    banner?: boolean
+}>()
+</script>
+
+<style>
+.money-body {
+    display: grid;
+    gap: 28px;
+    max-width: 1180px !important;
+    padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 36px) 64px !important;
+    color: rgb(var(--v-theme-on-surface));
+    line-height: 1.5;
+}
+
+.money-body > *,
+.money .cols > *,
+.money .col > * {
+    min-width: 0;
+}
+
+.money-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: end;
+    justify-content: space-between;
+}
+
+.money h1 {
+    font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+}
+
+.money h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.money p {
+    margin: 0;
+    max-width: 68ch;
+}
+
+.money ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.money .dim {
+    font-size: 0.875rem;
+    color: rgb(var(--v-theme-subtle));
+}
+
+.money .num {
+    font-variant-numeric: tabular-nums;
+}
+
+.money a:not(.v-btn) {
+    color: inherit;
+    text-underline-offset: 3px;
+}
+
+/* Two columns: the thing to do, and what it depends on */
+.money .cols,
+.money .col {
+    display: grid;
+    gap: 32px 40px;
+    align-content: start;
+    align-items: start;
+}
+
+@media (min-width: 1280px) {
+    .money .cols {
+        grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    }
+}
+
+.money .panel {
+    display: grid;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 2px solid rgb(var(--v-theme-rule));
+}
+
+.money .panel > * {
+    min-width: 0;
+}
+
+.money .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+/* Headline figures */
+.money .figs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 18px 24px;
+    margin: 0;
+}
+
+.money .figs dt {
+    font-size: 0.875rem;
+    color: rgb(var(--v-theme-subtle));
+}
+
+.money .figs dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 2.1vw, 1.8rem);
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.money .figs small {
+    display: block;
+    font-size: 0.875rem;
+    color: rgb(var(--v-theme-subtle));
+}
+
+/* A label and an amount */
+.money .ln {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-top: 1px solid rgb(var(--v-theme-border));
+}
+
+.money .panel > .ln:first-of-type {
+    border-top: 0;
+}
+
+.money .ln > :last-child:not(:first-child, .grow) {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.money .ln small {
+    display: block;
+    font-size: 0.875rem;
+    color: rgb(var(--v-theme-subtle));
+}
+
+/* What the numbers mean, in a sentence */
+.money .say {
+    max-width: none;
+    padding: 12px 14px;
+    background: rgb(var(--v-theme-surface-raised));
+    box-shadow: inset 3px 0 rgb(var(--v-theme-subtle));
+}
+
+.money .say--good {
+    box-shadow: inset 3px 0 rgb(var(--v-theme-success));
+}
+
+.money .say--bad {
+    box-shadow: inset 3px 0 rgb(var(--v-theme-error));
+}
+
+.money .tag {
+    display: inline-block;
+    padding: 0 7px;
+    border: 1px solid currentColor;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Tables scroll on their own when a phone is too narrow, never the page */
+.money .scroll {
+    overflow-x: auto;
+}
+
+.money table.plain {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.money table.plain th {
+    padding: 6px 0 6px 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
+    color: rgb(var(--v-theme-subtle));
+}
+
+.money table.plain td {
+    padding: 10px 0 10px 16px;
+    text-align: right;
+    white-space: nowrap;
+    border-top: 1px solid rgb(var(--v-theme-border));
+}
+
+.money table.plain :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+}
+
+.money .link {
+    color: rgb(var(--v-theme-primary)) !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.money :is(a, button, summary):focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
+}
+
+.money summary {
+    cursor: pointer;
+}
+</style>

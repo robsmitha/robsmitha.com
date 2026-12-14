@@ -12,7 +12,7 @@ export function money (amount: number) {
 
 /** Targets read better without cents when they're whole: $350, $92.50 */
 export function target (amount: number) {
-  return Number.isInteger(amount) ? whole.format(amount) : currency.format(amount)
+  return Number.isInteger(amount) ? `${amount < 0 ? '−' : ''}${whole.format(Math.abs(amount))}` : money(amount)
 }
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -71,4 +71,38 @@ export function goalChip (g: { status: string, difference: number }): Chip {
     case 'Overdue': return { label: 'Past due', color: 'error', icon: 'mdi-alert-circle-outline' }
     default: return { label: Math.abs(g.difference) >= 1 ? `On track · ${g.difference > 0 ? '+' : '−'}${by}` : 'On track', color: 'success', icon: 'mdi-check' }
   }
+}
+
+const local = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+/** "2027-01-14" → "Thursday, January 14" */
+export function weekday (iso: string) {
+  return local(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+/** "2027-01-14" → "January 14" */
+export function longDate (iso: string) {
+  return local(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+}
+
+/** "2028-09-30" → "September 2028" */
+export const monthOf = (iso: string) => monthLabel(iso.slice(0, 7))
+
+export function daysBetween (from: string, to: string) {
+  return Math.round((local(to).getTime() - local(from).getTime()) / 86_400_000)
+}
+
+/** Plans and projections read better in whole dollars: $1,143 */
+export function dollars (amount: number) {
+  const rounded = Math.round(amount)
+  return rounded < 0 ? `−${whole.format(-rounded)}` : whole.format(rounded)
+}
+
+/** 15 → "15th" */
+export function ordinal (n: number) {
+  const tens = n % 100
+  return n + (tens > 10 && tens < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 }
