@@ -29,8 +29,8 @@
                 <section v-if="showHistory" aria-label="Earlier conversations">
                     <h3 class="text-h6 font-weight-bold text-high-emphasis mb-1">Earlier conversations</h3>
                     <v-switch
-                        :model-value="store.keepsHistory" color="primary" density="compact" hide-details inset class="mb-1"
-                        label="Keep my history" @update:model-value="(v: boolean | null) => store.setKeepHistory(!!v)"
+                        :model-value="store.keepsHistory" color="primary" density="compact" hide-details inset class="mb-1" :loading="working === 'keep' && 'primary'" :disabled="!!working"
+                        label="Keep my history" @update:model-value="(v: boolean | null) => during('keep', () => store.setKeepHistory(!!v))"
                     />
                     <p class="text-caption text-subtle mb-4">
                         {{ store.keepsHistory ? 'Questions and answers are kept for 12 months so you can come back to them. Only you can see them.' : 'Off: conversations end when you close or refresh the page.' }}
@@ -39,11 +39,12 @@
                     <p v-else-if="!store.conversations.length" class="text-body-2 text-subtle">Nothing kept yet.</p>
                     <ul v-else class="history d-flex flex-column ga-2">
                         <li v-for="c in store.conversations" :key="c.id" class="d-flex align-center ga-1">
-                            <button type="button" class="suggestion flex-grow-1 min-width-0" @click="openConversation(c.id)">
+                            <button type="button" class="suggestion flex-grow-1 min-width-0" :disabled="!!working" :aria-busy="working === c.id" @click="openConversation(c.id)">
+                                <v-progress-linear v-if="working === c.id" indeterminate color="primary" height="2" class="mb-1" />
                                 <span class="d-block text-body-2 text-high-emphasis text-truncate">{{ c.title }}</span>
                                 <span class="d-block font-mono text-caption text-subtle">{{ c.surface === 'planner' ? 'Plan' : 'Assistant' }} · {{ when(c.lastAt) }} · {{ c.exchanges }} {{ c.exchanges === 1 ? 'question' : 'questions' }}</span>
                             </button>
-                            <v-btn icon="mdi-delete-outline" size="small" variant="text" :aria-label="'Delete ' + c.title" @click="store.deleteConversation(c.id)" />
+                            <v-btn icon="mdi-delete-outline" size="small" variant="text" :loading="working === `delete-${c.id}`" :disabled="!!working" :aria-label="'Delete ' + c.title" @click="during(`delete-${c.id}`, () => store.deleteConversation(c.id))" />
                         </li>
                     </ul>
                 </section>
@@ -91,25 +92,25 @@
             </div>
 
             <form class="composer px-4 pt-3 pb-4" @submit.prevent="send(draft)">
-                <div class="field d-flex align-end ga-2 pl-4 pr-1 py-1">
-                    <label for="assistant-question" class="sr-only">Ask about your money</label>
-                    <textarea
-                        id="assistant-question"
-                        ref="input"
-                        v-model="draft"
-                        rows="1"
-                        maxlength="500"
-                        class="flex-grow-1 text-body-2"
-                        :placeholder="store.outOfQuestions ? 'Back after midnight' : store.messages.length ? 'Ask a follow-up' : 'Ask about your spending, budget or goals'"
-                        :disabled="store.outOfQuestions"
-                        @keydown.enter.exact.prevent="send(draft)"
-                        @input="grow"
-                    />
-                    <v-btn
-                        type="submit" icon="mdi-arrow-up" color="primary" variant="flat" rounded="lg" size="small" class="send"
-                        aria-label="Send" :disabled="!draft.trim() || store.sending || store.outOfQuestions"
-                    />
-                </div>
+                <v-textarea
+                    ref="input"
+                    v-model="draft"
+                    rows="1" max-rows="5" auto-grow
+                    maxlength="500"
+                    variant="outlined" density="comfortable" color="primary" hide-details
+                    class="field"
+                    aria-label="Ask about your money"
+                    :placeholder="store.outOfQuestions ? 'Back after midnight' : store.messages.length ? 'Ask a follow-up' : 'Ask about your spending, budget or goals'"
+                    :disabled="store.outOfQuestions"
+                    @keydown.enter.exact.prevent="send(draft)"
+                >
+                    <template #append-inner>
+                        <v-btn
+                            type="submit" icon="mdi-arrow-up" color="primary" variant="flat" rounded="lg" size="small"
+                            aria-label="Send" :loading="store.sending" :disabled="!draft.trim() || store.outOfQuestions"
+                        />
+                    </template>
+                </v-textarea>
                 <p class="text-caption text-subtle text-center mt-2 mb-0">
                     Reads only your linked accounts. Changes happen only when you confirm them.
                 </p>
@@ -143,14 +144,22 @@ function toggleHistory () {
     if (showHistory.value) store.fetchConversations()
 }
 
+/** What the history list is doing: opening one (its id), deleting one, or turning history on or off */
+const working = ref<string | null>(null)
+async function during (what: string, action: () => Promise<unknown>) {
+    working.value = what
+    await action()
+    working.value = null
+}
+
 async function openConversation (id: string) {
-    await store.openConversation(id)
+    await during(id, () => store.openConversation(id))
     showHistory.value = false
 }
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const scroller = ref<HTMLElement | null>(null)
-const input = ref<HTMLTextAreaElement | null>(null)
+const input = ref<{ focus: () => void } | null>(null)
 
 const suggestions = [
     { title: 'Payday', questions: ['What do I pay this payday?', 'Will checking run low before my next paycheck?', 'What was left over last month?'] },
@@ -175,7 +184,6 @@ async function send (question: string) {
     const text = question.trim()
     if (!text || store.sending || store.outOfQuestions) return
     draft.value = ''
-    grow()
     const { page, month } = pageContext()
     await store.ask(text, page, month)
 }
@@ -183,15 +191,6 @@ async function send (question: string) {
 /** Links close the drawer on a phone, where it covers the page */
 function onNavigate () {
     if (smAndDown.value) store.toggle(false)
-}
-
-function grow () {
-    nextTick(() => {
-        const el = input.value
-        if (!el) return
-        el.style.height = 'auto'
-        el.style.height = `${Math.min(el.scrollHeight, 120)}px`
-    })
 }
 
 // Keep the newest message in view, and put the cursor in the box when the drawer opens
@@ -329,47 +328,19 @@ watch(() => store.open, open => { if (open) nextTick(() => input.value?.focus())
     border-top: 1px solid rgb(var(--v-theme-border));
 }
 
-.field {
-    border-radius: 14px;
-    border: 1px solid rgb(var(--v-theme-border));
-    background: rgb(var(--v-theme-surface-raised));
+.field :deep(textarea) {
+    font-size: 0.875rem;
 }
 
-.field:focus-within {
-    border-color: rgb(var(--v-theme-primary));
-}
-
-.field textarea {
-    resize: none;
-    border: 0;
-    outline: none;
-    background: transparent;
-    color: rgb(var(--v-theme-on-surface));
-    padding: 9px 0;
-    line-height: 1.4;
-    max-height: 120px;
-}
-
-.field textarea::placeholder {
-    color: rgb(var(--v-theme-subtle));
-}
-
-.send {
-    margin-bottom: 2px;
+/* Send stays beside the last line as the question grows */
+.field :deep(.v-field__append-inner) {
+    align-items: flex-end;
+    padding: 6px 0;
 }
 
 .history {
     list-style: none;
     padding: 0;
     margin: 0;
-}
-
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
 }
 </style>

@@ -21,7 +21,7 @@
                 <span class="label d-block mb-2">{{ transfers.length ? 'Or type an amount' : 'Amount' }}</span>
                 <div class="grid">
                     <v-text-field v-model.number="amount" type="number" step="0.01" prefix="$" label="Amount" density="compact" variant="outlined" hide-details />
-                    <v-text-field v-model="date" type="date" label="Date" density="compact" variant="outlined" hide-details />
+                    <DateField v-model="date" label="Date" density="compact" />
                     <v-text-field v-model="note" label="Note (optional)" density="compact" variant="outlined" hide-details class="span-2" />
                 </div>
                 <p class="text-caption text-subtle mt-2 mb-0">Use a negative amount when money comes out, like paying the bill.</p>

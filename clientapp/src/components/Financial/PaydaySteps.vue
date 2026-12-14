@@ -7,11 +7,15 @@
         </div>
         <ul>
             <li v-for="p in rows" :key="p.key">
-                <component :is="live ? 'label' : 'div'" class="step" :class="{ 'step--live': live, 'step--done': p.step.done }">
-                    <input
-                        v-if="live" type="checkbox" :checked="p.step.done" :disabled="!!store.busy"
-                        :aria-label="`${p.title}, ${exact(p.step.amount)}`" @change="toggle(p.step, $event)"
-                    >
+                <component :is="live ? 'label' : 'div'" :for="live ? `step-${p.key}` : undefined" class="step" :class="{ 'step--live': live, 'step--done': p.step.done }">
+                    <span v-if="live" class="check">
+                        <v-progress-circular v-if="store.busy === p.key" indeterminate color="primary" size="22" width="2" :aria-label="`Saving ${p.title}`" />
+                        <!-- The server decides; until it answers, the box shows what's saved -->
+                        <v-checkbox-btn
+                            v-else :id="`step-${p.key}`" :model-value="p.step.done" :disabled="!!store.busy" color="primary" density="compact"
+                            :aria-label="`${p.title}, ${exact(p.step.amount)}`" @update:model-value="(done: boolean) => store.setStep(plan.payday, p.step, done)"
+                        />
+                    </span>
                     <u :class="p.tone" aria-hidden="true" />
                     <span class="what">
                         <b>{{ p.title }}</b>
@@ -84,13 +88,6 @@ function detail (s: PaydayStep) {
     }
 }
 
-function toggle (step: PaydayStep, e: Event) {
-    const box = e.target as HTMLInputElement
-    const done = box.checked
-    // The server decides; until it answers, the box shows what's saved
-    box.checked = step.done
-    store.setStep(props.plan.payday, step, done)
-}
 </script>
 
 <style scoped>
@@ -130,7 +127,7 @@ function toggle (step: PaydayStep, e: Event) {
 }
 
 .step--live {
-    grid-template-columns: 22px 12px minmax(0, 1fr) auto;
+    grid-template-columns: 28px 12px minmax(0, 1fr) auto;
     cursor: pointer;
 }
 
@@ -138,11 +135,10 @@ li:first-child .step {
     border-top: 0;
 }
 
-.step input {
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: rgb(var(--v-theme-primary));
+.check {
+    display: grid;
+    place-items: center;
+    height: 28px;
 }
 
 .step u {

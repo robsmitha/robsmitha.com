@@ -16,8 +16,8 @@ meta:
             </v-btn-toggle>
             <v-btn v-if="!draft" variant="outlined" :disabled="!m" @click="startEdit">Edit amounts</v-btn>
             <template v-else>
-                <v-btn variant="text" @click="draft = null">Cancel</v-btn>
-                <v-btn color="primary" :loading="busy" @click="save">Save</v-btn>
+                <v-btn variant="text" :disabled="!!busy" @click="draft = null">Cancel</v-btn>
+                <v-btn color="primary" :loading="busy === 'save'" :disabled="!!busy" @click="save">Save</v-btn>
             </template>
         </template>
 
@@ -25,7 +25,7 @@ meta:
             <dl class="figs">
                 <div>
                     <dt>Income</dt><dd>{{ dollars(m.income.total) }}</dd>
-                    <small>{{ m.income.override !== null ? 'Typed in' : `${m.income.paydays} paycheck${m.income.paydays === 1 ? '' : 's'}` }}. <button type="button" class="link" @click="paychecksOpen = true">Change</button></small>
+                    <small>{{ m.income.override !== null ? 'Typed in' : `${m.income.paydays} paycheck${m.income.paydays === 1 ? '' : 's'}` }}. <v-btn variant="text" :ripple="false" class="link" @click="paychecksOpen = true">Change</v-btn></small>
                 </div>
                 <div><dt>Spending plan</dt><dd>{{ dollars(m.assigned) }}</dd><small>{{ dollars(m.spent) }} spent so far</small></div>
                 <div><dt>Debt payments</dt><dd>{{ dollars(m.committedDebt) }}</dd><small>{{ debtNames || 'None' }}</small></div>
@@ -35,8 +35,8 @@ meta:
             <div v-if="draft" class="say edit-bar">
                 <v-checkbox v-model="andLater" density="compact" hide-details color="primary" :label="`Also change the months after ${monthName(store.month)}`" />
                 <div class="d-flex flex-wrap ga-2">
-                    <v-btn size="small" variant="outlined" :loading="busy" @click="fill(store.copyPrevious)">Copy {{ monthName(store.previous.month) }}</v-btn>
-                    <v-btn size="small" variant="outlined" :loading="busy" @click="fill(store.useAverage)">Use my 3-month average</v-btn>
+                    <v-btn size="small" variant="outlined" :loading="busy === 'copy'" :disabled="!!busy" @click="fill('copy', store.copyPrevious)">Copy {{ monthName(store.previous.month) }}</v-btn>
+                    <v-btn size="small" variant="outlined" :loading="busy === 'average'" :disabled="!!busy" @click="fill('average', store.useAverage)">Use my 3-month average</v-btn>
                 </div>
             </div>
 
@@ -237,7 +237,7 @@ watch(m, d => {
 })
 const added = ref<number | null>(null)
 const addedAmount = ref<number | null>(null)
-const busy = ref(false)
+const busy = ref<'save' | 'copy' | 'average' | null>(null)
 const error = ref<string | null>(null)
 
 const addable = computed(() => {
@@ -259,17 +259,17 @@ async function save () {
     if (added.value && Number(addedAmount.value) > 0) {
         changes.push({ categoryId: added.value, amount: Number(addedAmount.value), rollover: before.get(added.value)?.rollover ?? false })
     }
-    busy.value = true
+    busy.value = 'save'
     error.value = changes.length ? await store.changeTargets(changes, andLater.value) : null
-    busy.value = false
+    busy.value = null
     if (!error.value) draft.value = null
 }
 
 /** Copy last month, or the 3-month average: saved right away, then open to edit */
-async function fill (action: () => Promise<string | null>) {
-    busy.value = true
+async function fill (what: 'copy' | 'average', action: () => Promise<string | null>) {
+    busy.value = what
     error.value = await action()
-    busy.value = false
+    busy.value = null
     if (!error.value) startEdit()
 }
 </script>

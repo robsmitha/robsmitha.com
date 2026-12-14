@@ -15,6 +15,8 @@ type State = {
   error: string | null
   /** Banks with a "Sync now" (or reconnect) in flight, watched until their sync lands */
   syncing: number[]
+  /** Accounts whose "how it counts" is being saved */
+  savingRoles: number[]
 }
 
 // After queuing a sync, check back a few times (seconds) until it shows up
@@ -27,6 +29,7 @@ export const useConnectionsStore = defineStore('connections', {
     loading: false,
     error: null,
     syncing: [],
+    savingRoles: [],
   }),
   actions: {
     async fetch () {
@@ -94,11 +97,17 @@ export const useConnectionsStore = defineStore('connections', {
     },
 
     async updateAccountRole (financialAccountId: number, role: BudgetRole) {
+      this.clearError()
+      // Shown right away; if it isn't saved, the reload puts the old one back
+      const account = this.connections?.flatMap(c => c.accounts).find(a => a.financialAccountId === financialAccountId)
+      if (account) account.budgetRole = role
+      this.savingRoles = [...this.savingRoles, financialAccountId]
       const response = await connectionService.updateAccountRole(financialAccountId, role)
       if (!response.success) {
-        this.error = 'That change couldn’t be saved.'
         await this.fetch()
+        this.error = 'That change couldn’t be saved.'
       }
+      this.savingRoles = this.savingRoles.filter(id => id !== financialAccountId)
     },
 
     /** Refreshes until the bank's last sync time changes (or gives up after ~1 minute). */

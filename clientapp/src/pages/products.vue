@@ -129,7 +129,9 @@ async function editProduct(productId: number) {
 }
 
 async function deleteProduct(productId: number) {
+    listLoading.value = true
     const response = await apiClient.postData('/api/DeleteProduct', { productId })
+    listLoading.value = false
     
     if(!response.success){
         if(response.errorMessage){

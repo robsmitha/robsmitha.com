@@ -71,6 +71,7 @@
                     :model-value="account.budgetRole"
                     :items="roles"
                     density="compact" variant="outlined" hide-details
+                    :loading="savingRoles.includes(account.financialAccountId) && 'primary'"
                     class="role-select flex-grow-0"
                     :aria-label="`How ${account.name} counts`"
                     @update:model-value="(role: BudgetRole) => $emit('role-change', account.financialAccountId, role)"
@@ -93,6 +94,8 @@ import type { BudgetRole, Connection, ConnectionAccount, LinkMode } from '@/serv
 
 const props = defineProps<{
     connection: Connection
+    /** Accounts whose "how it counts" is being saved */
+    savingRoles: number[]
     /** A sync for this bank is in flight */
     syncing: boolean
     /** What Plaid Link is opening right now, if anything */

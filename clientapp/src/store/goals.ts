@@ -30,9 +30,11 @@ export const useGoalsStore = defineStore('goals', {
       return null
     },
 
-    async archiveGoal (id: number) {
-      await goalService.archiveGoal(id)
+    async archiveGoal (id: number): Promise<string | null> {
+      const response = await goalService.archiveGoal(id)
+      if (!response.success) return message(response.errorMessage, 'That goal couldn’t be archived.')
       await this.fetch()
+      return null
     },
 
     async addContribution (c: AddContribution): Promise<string | null> {
@@ -43,8 +45,9 @@ export const useGoalsStore = defineStore('goals', {
     },
 
     async removeContribution (id: number) {
-      await goalService.removeContribution(id)
+      const response = await goalService.removeContribution(id)
       await this.fetch()
+      if (!response.success) this.error = message(response.errorMessage, 'That couldn’t be removed.')
     },
   },
 })

@@ -34,9 +34,9 @@ meta:
                     <span class="text-body-2 text-high-emphasis">{{ checked.length }} selected</span>
                     <v-autocomplete v-model="bulkCategory" :items="activeCategories" item-title="name" item-value="financialCategoryId"
                         placeholder="Set category" density="compact" variant="outlined" hide-details class="bulk-field" aria-label="Category for selected" />
-                    <v-btn size="small" color="primary" variant="flat" class="text-none" :disabled="!bulkCategory" @click="applyBulk(bulkCategory, null)">Apply</v-btn>
-                    <v-btn size="small" variant="outlined" class="text-none" prepend-icon="mdi-eye-off-outline" @click="applyBulk(null, 'Hidden')">Hide</v-btn>
-                    <v-btn size="small" variant="text" class="text-none" @click="checked = []">Clear</v-btn>
+                    <v-btn size="small" color="primary" variant="flat" class="text-none" :loading="bulk === 'category'" :disabled="!bulkCategory || !!bulk" @click="applyBulk(bulkCategory, null)">Apply</v-btn>
+                    <v-btn size="small" variant="outlined" class="text-none" prepend-icon="mdi-eye-off-outline" :loading="bulk === 'hide'" :disabled="!!bulk" @click="applyBulk(null, 'Hidden')">Hide</v-btn>
+                    <v-btn size="small" variant="text" class="text-none" :disabled="!!bulk" @click="checked = []">Clear</v-btn>
                 </div>
 
                 <div class="list" :class="{ 'list--refreshing': store.loading && store.result }" :aria-busy="store.loading">
@@ -67,21 +67,22 @@ meta:
                                 {{ t.account.name }}{{ t.pending ? ', pending' : '' }}
                                 <template v-if="t.expectedAccount">
                                     <span class="text-error">Expected on {{ t.expectedAccount }}</span>
-                                    <button type="button" class="link ml-2" :disabled="saving === t.id" @click.stop="fine(t)">It’s fine</button>
+                                    <v-btn variant="text" :ripple="false" class="link ml-2" :disabled="!!saving" :loading="saving === t.id && !picking" @click.stop="fine(t)">It’s fine</v-btn>
                                 </template>
                             </span>
                         </span>
                         <!-- Spending gets its category right here; everything else opens the details -->
-                        <span class="min-width-0 category">
-                            <select
-                                v-if="quick(t)" class="pick" :value="t.category?.financialCategoryId ?? ''" :disabled="saving === t.id"
-                                :aria-label="`Category for ${t.merchant_name || t.name}`" @click.stop @change="pick(t, $event)"
-                            >
-                                <option v-if="!t.category" value="" disabled>Choose a category</option>
-                                <option v-if="t.category?.isArchived" :value="t.category.financialCategoryId">{{ t.category.name }}</option>
-                                <option v-for="c in activeCategories" :key="c.financialCategoryId" :value="c.financialCategoryId">{{ c.name }}</option>
-                            </select>
-                            <span v-else class="dim">{{ labelFor(t) }}</span>
+                        <span v-if="quick(t)" class="min-width-0 category" @click.stop>
+                            <v-select
+                                :model-value="picking?.id === t.id ? picking.categoryId : t.category?.financialCategoryId ?? null"
+                                :items="t.category?.isArchived ? [t.category, ...activeCategories] : activeCategories" item-title="name" item-value="financialCategoryId"
+                                placeholder="Choose a category" persistent-placeholder density="compact" variant="outlined" hide-details class="pick"
+                                :loading="picking?.id === t.id && 'primary'" :readonly="!!saving" :aria-label="`Category for ${t.merchant_name || t.name}`"
+                                @update:model-value="(id: number) => pick(t, id)"
+                            />
+                        </span>
+                        <span v-else class="min-width-0 category">
+                            <span class="dim">{{ labelFor(t) }}</span>
                         </span>
                         <span class="num text-right amount" :class="{ 'text-success': t.amount < 0 }">{{ money(t.amount) }}</span>
                     </div>
@@ -243,12 +244,15 @@ async function change (t: Transaction, update: Omit<TransactionUpdate, 'id'>, do
     else notify(done)
 }
 
-function pick (t: Transaction, e: Event) {
-    const box = e.target as HTMLSelectElement
-    const category = activeCategories.value.find(c => c.financialCategoryId === Number(box.value))
-    // The row shows what's saved, so a change that doesn't go through doesn't look like it did
-    box.value = String(t.category?.financialCategoryId ?? '')
-    if (category) change(t, { categoryId: category.financialCategoryId }, `${t.merchant_name || t.name} is now ${category.name}`)
+/** The category just chosen, shown while it saves. One that doesn't go through goes back to what's saved. */
+const picking = ref<{ id: number, categoryId: number } | null>(null)
+
+async function pick (t: Transaction, categoryId: number) {
+    const category = activeCategories.value.find(c => c.financialCategoryId === categoryId)
+    if (!category || saving.value || categoryId === t.category?.financialCategoryId) return
+    picking.value = { id: t.id, categoryId }
+    await change(t, { categoryId }, `${t.merchant_name || t.name} is now ${category.name}`)
+    picking.value = null
 }
 
 const fine = (t: Transaction) => change(t, { accountChecked: true }, 'Got it. This one won’t be flagged again.')
@@ -268,11 +272,16 @@ function notify (text: string) {
     snack.open = true
 }
 
+/** The change being made to every checked row */
+const bulk = ref<'category' | 'hide' | null>(null)
+
 async function applyBulk (category: number | null, treatment: Treatment | null) {
     const count = checked.value.length
     const what = `${count} transaction${count === 1 ? '' : 's'}`
     const target = treatment === 'Hidden' ? 'hidden' : `assigned to ${store.categories.find(c => c.financialCategoryId === category)?.name ?? 'a category'}`
+    bulk.value = treatment ? 'hide' : 'category'
     if (await store.bulkUpdate(checked.value, category, treatment)) notify(`${what} ${target}`)
+    bulk.value = null
     checked.value = []
     bulkCategory.value = null
 }
@@ -348,24 +357,9 @@ function money (amount: number) {
     font-weight: 500;
 }
 
-.pick {
-    width: 100%;
-    height: 40px;
-    padding: 0 8px;
-    border: 1px solid rgb(var(--v-theme-subtle));
-    background: rgb(var(--v-theme-surface));
-    color: rgb(var(--v-theme-on-surface));
-    appearance: auto;
-}
-
-.pick:focus-visible {
-    outline: 2px solid rgb(var(--v-theme-primary));
-    outline-offset: 2px;
-}
-
-.pick option {
-    background: rgb(var(--v-theme-surface));
-    color: rgb(var(--v-theme-on-surface));
+.pick :deep(.v-field) {
+    --v-field-padding-start: 10px;
+    --v-field-padding-end: 8px;
 }
 
 @media (max-width: 600px) {
