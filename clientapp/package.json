@@ -22,7 +22,7 @@
     "moment": "^2.30.1",
     "roboto-fontface": "*",
     "vue": "^3.3.0",
-    "vuetify": "^3.0.0"
+    "vuetify": "~3.5.18"
   },
   "devDependencies": {
     "@babel/types": "^7.23.0",
