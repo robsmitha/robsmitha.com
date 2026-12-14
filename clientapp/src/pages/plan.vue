@@ -318,6 +318,14 @@ function debtLine (d: Debt) {
     --v-field-padding-end: 8px;
 }
 
+/* The browser keeps room for its up and down arrows, which cut the last digit off 1800 */
+:is(.amount, .short) :deep(input) {
+    appearance: textfield;
+}
+:is(.amount, .short) :deep(input)::-webkit-inner-spin-button {
+    display: none;
+}
+
 .amount {
     width: 90px;
 }
