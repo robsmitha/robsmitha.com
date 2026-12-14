@@ -24,6 +24,7 @@
                 :connection="c"
                 :syncing="store.syncing.includes(c.institutionAccessItemId)"
                 :opening="opening"
+                :saving-roles="store.savingRoles"
                 :now="now"
                 @reconnect="open('reconnect', c.institutionAccessItemId)"
                 @manage-accounts="open('accounts', c.institutionAccessItemId)"

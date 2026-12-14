@@ -30,6 +30,7 @@ declare module 'vue' {
     ConnectionBanner: typeof import('./src/components/Financial/ConnectionBanner.vue')['default']
     ConnectionCard: typeof import('./src/components/Financial/ConnectionCard.vue')['default']
     CtaPanel: typeof import('./src/components/Home/CtaPanel.vue')['default']
+    DateField: typeof import('./src/components/Financial/DateField.vue')['default']
     DebtChart: typeof import('./src/components/Financial/DebtChart.vue')['default']
     DebtDialog: typeof import('./src/components/Financial/DebtDialog.vue')['default']
     Devicon: typeof import('./src/components/_helpers/Devicons/Devicon.vue')['default']

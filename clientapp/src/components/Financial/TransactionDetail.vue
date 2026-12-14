@@ -70,7 +70,7 @@
             <div v-if="draft.always" class="pl-8">
                 <v-checkbox v-model="draft.applyToPast" density="compact" hide-details color="primary">
                     <template #label>
-                        <span class="text-caption">Also update past ones<template v-if="pastMatches !== null"> ({{ pastMatches }} found)</template></span>
+                        <span class="text-caption">Also update past ones<template v-if="counting"> (counting…)</template><template v-else-if="pastMatches !== null"> ({{ pastMatches }} found)</template></span>
                     </template>
                 </v-checkbox>
             </div>
@@ -79,12 +79,12 @@
         <p v-if="error" class="text-caption text-error mb-3" role="alert">{{ error }}</p>
 
         <div class="d-flex ga-2">
-            <v-btn color="primary" variant="flat" class="text-none flex-grow-1" :loading="saving" :disabled="!canSave" @click="save">Save</v-btn>
+            <v-btn color="primary" variant="flat" class="text-none flex-grow-1" :loading="saving === 'save'" :disabled="!!saving || !canSave" @click="save">Save</v-btn>
             <v-btn variant="outlined" class="text-none" @click="$emit('close')">Close</v-btn>
         </div>
         <v-btn
             v-if="transaction.treatmentSource === 'User' || transaction.categorySource === 'User'"
-            variant="text" size="small" class="text-none mt-2" prepend-icon="mdi-restore" @click="resetToAutomatic"
+            variant="text" size="small" class="text-none mt-2" prepend-icon="mdi-restore" :loading="saving === 'reset'" :disabled="!!saving" @click="resetToAutomatic"
         >Go back to automatic</v-btn>
     </section>
 </template>
@@ -120,9 +120,10 @@ type Draft = {
 
 const draft = reactive<Draft>({ treatment: 'Spending', categoryId: null, splits: [], notes: '', always: false, applyToPast: true })
 const splitting = ref(false)
-const saving = ref(false)
+const saving = ref<'save' | 'reset' | null>(null)
 const error = ref<string | null>(null)
 const pastMatches = ref<number | null>(null)
+const counting = ref(false)
 
 function reset () {
     draft.treatment = props.transaction.treatment
@@ -161,6 +162,7 @@ function sourceLabel (source: Source) {
 // How many past transactions the "always" rule would change, shown before saving
 watch(() => [draft.always, draft.categoryId, draft.treatment], async () => {
     if (!draft.always) return
+    counting.value = true
     const response = await transactionService.previewRule({
         field: 'Merchant',
         match: 'Equals',
@@ -169,11 +171,12 @@ watch(() => [draft.always, draft.categoryId, draft.treatment], async () => {
         setCategoryId: counted.value ? draft.categoryId : null,
         setTreatment: draft.treatment !== props.transaction.treatment ? draft.treatment : null,
     })
+    counting.value = false
     pastMatches.value = response.success ? response.data.matches : null
 })
 
 async function save () {
-    saving.value = true
+    saving.value = 'save'
     const t = props.transaction
     const update: TransactionUpdate = { id: t.id, notes: draft.notes }
     if (draft.treatment !== t.treatment) update.treatment = draft.treatment
@@ -193,7 +196,7 @@ async function save () {
     }
     const message = savedMessage(update)
     error.value = await store.update(update)
-    saving.value = false
+    saving.value = null
     if (!error.value) emit('saved', message)
 }
 
@@ -221,9 +224,9 @@ function savedMessage (update: TransactionUpdate) {
 }
 
 async function resetToAutomatic () {
-    saving.value = true
+    saving.value = 'reset'
     error.value = await store.update({ id: props.transaction.id, resetTreatment: true, resetCategory: true })
-    saving.value = false
+    saving.value = null
     if (!error.value) emit('saved', `${merchant.value} is back to automatic`)
 }
 

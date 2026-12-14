@@ -57,10 +57,10 @@
             <span>{{ w }}</span>
         </div>
 
-        <label v-if="action.ruleOffer && action.canConfirm" class="rule d-flex align-center ga-3 px-4 pt-3 text-body-2">
-            <input v-model="withRule" type="checkbox" :disabled="busy">
-            <span>{{ action.ruleOffer.label }}</span>
-        </label>
+        <v-checkbox
+            v-if="action.ruleOffer && action.canConfirm" v-model="withRule" :disabled="busy" :label="action.ruleOffer.label"
+            color="primary" density="comfortable" hide-details class="px-2 pt-2"
+        />
 
         <div v-if="action.canConfirm" class="d-flex ga-2 px-4 pt-3 pb-4">
             <v-btn
@@ -281,19 +281,6 @@ function until (iso: string) {
 
 .mt-px {
     margin-top: 2px;
-}
-
-.rule {
-    min-height: 44px;
-    cursor: pointer;
-}
-
-.rule input {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    flex: none;
-    accent-color: rgb(var(--v-theme-primary));
 }
 
 .confirm,

@@ -38,7 +38,7 @@ meta:
                     <div v-if="store.attempt" class="say d-flex flex-wrap align-center justify-space-between ga-3">
                         <span>You’re trying {{ exact(store.attempt.payment) }} a month for {{ tried!.name }}. Nothing is saved yet.</span>
                         <span class="d-flex ga-2">
-                            <v-btn size="small" variant="text" @click="undo">Go back to {{ exact(saved) }}</v-btn>
+                            <v-btn size="small" variant="text" :disabled="busy" @click="undo">Go back to {{ exact(saved) }}</v-btn>
                             <v-btn size="small" color="primary" :loading="busy" @click="keep">Keep it</v-btn>
                         </span>
                     </div>
@@ -50,7 +50,7 @@ meta:
                     <section class="panel" aria-labelledby="months">
                         <h2 id="months">Each month from here</h2>
                         <div class="scroll">
-                            <table class="plain">
+                            <table class="plain ahead">
                                 <thead><tr><th scope="col">End of</th><th v-for="x in debts" :key="x.debtId" scope="col">{{ x.name }}</th></tr></thead>
                                 <tbody>
                                     <tr v-for="r in rows" :key="r.month">
@@ -60,7 +60,7 @@ meta:
                                 </tbody>
                             </table>
                         </div>
-                        <p v-if="d.selected.schedule.length > Few"><button type="button" class="link" @click="all = !all">{{ all ? 'Show fewer' : `Show all ${d.selected.schedule.length} months` }}</button></p>
+                        <p v-if="d.selected.schedule.length > Few"><v-btn variant="text" :ripple="false" class="link" @click="all = !all">{{ all ? 'Show fewer' : `Show all ${d.selected.schedule.length} months` }}</v-btn></p>
                     </section>
                     <section class="panel" aria-labelledby="know">
                         <h2 id="know">Good to know</h2>
@@ -166,5 +166,18 @@ const owed = (r: DebtMonth, id: number) => {
 
 .try .v-text-field {
     width: 130px;
+}
+
+/* A long card name wraps instead of widening its column */
+.ahead thead th {
+    vertical-align: bottom;
+    line-height: 1.3;
+}
+
+.ahead thead th:not(:first-child) {
+    min-width: 90px;
+    max-width: 170px;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 </style>

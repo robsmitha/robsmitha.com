@@ -10,7 +10,7 @@
                         <template #item="{ props: itemProps, item }"><v-list-item v-bind="itemProps" :prepend-icon="item.value" /></template>
                     </v-select>
                     <v-text-field v-model.number="draft.targetAmount" type="number" min="0" step="10" prefix="$" label="Amount" density="compact" variant="outlined" hide-details />
-                    <v-text-field v-model="draft.dueDate" type="date" label="Due" density="compact" variant="outlined" hide-details />
+                    <DateField v-model="draft.dueDate" label="Due" density="compact" />
                     <v-select v-model="repeat" :items="repeats" label="Repeats" density="compact" variant="outlined" hide-details />
                     <v-select v-model="draft.linkedAccountId" :items="accountItems" label="Where it’s kept (optional)" density="compact" variant="outlined" hide-details class="span-2" />
                     <v-checkbox v-if="draft.linkedAccountId" v-model="dedicated" density="compact" hide-details color="primary" class="span-2"
@@ -26,10 +26,10 @@
                 <p v-if="error" class="text-caption text-error mt-3 mb-0" role="alert">{{ error }}</p>
             </v-card-text>
             <v-card-actions class="px-5 pb-4">
-                <v-btn v-if="draft.savingsGoalId" variant="text" color="error" class="text-none" @click="archive">Archive</v-btn>
+                <v-btn v-if="draft.savingsGoalId" variant="text" color="error" class="text-none" :disabled="busy" :loading="archiving" @click="archive">Archive</v-btn>
                 <v-spacer />
                 <v-btn variant="text" class="text-none" @click="$emit('close')">Cancel</v-btn>
-                <v-btn color="primary" variant="flat" class="text-none" :loading="busy" :disabled="!draft.name || !draft.targetAmount || !draft.dueDate" @click="save">
+                <v-btn color="primary" variant="flat" class="text-none" :loading="busy" :disabled="archiving || !draft.name || !draft.targetAmount || !draft.dueDate" @click="save">
                     {{ draft.savingsGoalId ? 'Save' : 'Create goal' }}
                 </v-btn>
             </v-card-actions>
@@ -51,6 +51,7 @@ const draft = ref<Partial<Goal> | null>(null)
 const repeat = ref('Annual|Reset')
 const dedicated = ref(false)
 const busy = ref(false)
+const archiving = ref(false)
 const error = ref<string | null>(null)
 
 const icons = [
@@ -113,8 +114,10 @@ async function save () {
 }
 
 async function archive () {
-    await store.archiveGoal(draft.value!.savingsGoalId!)
-    emit('close')
+    archiving.value = true
+    error.value = await store.archiveGoal(draft.value!.savingsGoalId!)
+    archiving.value = false
+    if (!error.value) emit('close')
 }
 </script>
 

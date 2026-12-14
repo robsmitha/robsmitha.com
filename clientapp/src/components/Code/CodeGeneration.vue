@@ -68,33 +68,27 @@
 
                     <div class="d-flex align-center ga-3 mb-4">
                         <span class="font-mono text-caption text-slate">Language</span>
-                        <div class="lang-toggle d-flex" role="radiogroup" aria-label="Output language">
-                            <button
-                                v-for="l in languages"
-                                :key="l.name"
-                                type="button"
-                                role="radio"
-                                :aria-checked="language === l.name"
-                                class="lang-option font-mono text-body-2 d-flex align-center ga-2"
-                                :class="{ 'lang-option--active': language === l.name }"
-                                @click="language = l.name"
-                            >
-                                <v-avatar size="18" class="lang-icon"><Devicon :icon="l.icon" /></v-avatar>
+                        <v-btn-toggle v-model="language" mandatory divided variant="outlined" density="compact" color="primary" aria-label="Output language">
+                            <v-btn v-for="l in languages" :key="l.name" :value="l.name" class="font-mono text-none">
+                                <template #prepend><v-avatar size="18" class="lang-icon"><Devicon :icon="l.icon" /></v-avatar></template>
                                 {{ l.name }}
-                            </button>
-                        </div>
+                            </v-btn>
+                        </v-btn-toggle>
                     </div>
 
-                    <textarea
+                    <v-textarea
                         v-model="sampleJson"
                         class="json-input font-mono"
-                        :class="{ 'json-input--error': jsonError }"
+                        variant="outlined"
+                        color="primary"
+                        hide-details
+                        :error="!!jsonError"
                         spellcheck="false"
                         aria-label="Sample JSON"
                         rows="16"
                         @keydown.ctrl.enter.prevent="generateCode"
                         @keydown.meta.enter.prevent="generateCode"
-                    ></textarea>
+                    ></v-textarea>
 
                     <div class="d-flex align-center ga-2 mt-2 font-mono text-caption">
                         <template v-if="jsonError">
@@ -433,59 +427,16 @@ namespace MyNamespace.MyResponse
     flex: 1 1 180px;
 }
 
-.lang-toggle {
-    padding: 3px;
-    border-radius: 999px;
-    border: 1px solid rgb(var(--v-theme-lightest-navy));
-}
-
-.lang-option {
-    padding: 4px 14px;
-    border-radius: 999px;
-    color: rgb(var(--v-theme-slate));
-    transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.lang-option:hover,
-.lang-option:focus-visible {
-    color: rgb(var(--v-theme-lightest-slate));
-    outline: none;
-}
-
-.lang-option--active {
-    color: rgb(var(--v-theme-lightest-slate));
-    background: rgba(var(--v-theme-primary), 0.2);
-}
-
 /* Devicon renders its own 40px avatar; shrink it to fit. */
 .lang-icon :deep(.v-avatar) {
     width: 14px !important;
     height: 14px !important;
 }
 
-.json-input {
-    display: block;
-    width: 100%;
-    resize: vertical;
-    padding: 12px 14px;
-    border-radius: 8px;
+.json-input :deep(textarea) {
     font-size: 0.8125rem;
     line-height: 1.6;
     tab-size: 2;
-    color: rgb(var(--v-theme-lightest-slate));
-    background: rgb(var(--v-theme-background));
-    border: 1px solid rgb(var(--v-theme-lightest-navy));
-    outline: none;
-    transition: border-color 0.15s ease;
-}
-
-.json-input:focus {
-    border-color: rgb(var(--v-theme-primary));
-}
-
-.json-input--error,
-.json-input--error:focus {
-    border-color: rgb(var(--v-theme-error));
 }
 
 .pane-code {

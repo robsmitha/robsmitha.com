@@ -119,9 +119,11 @@ export const useBudgetStore = defineStore('budget', {
       return null
     },
 
-    async removeStream (id: number) {
-      await budgetService.removeIncomeStream(id)
+    async removeStream (id: number): Promise<string | null> {
+      const response = await budgetService.removeIncomeStream(id)
+      if (!response.success) return message(response.errorMessage, 'The paycheck couldn’t be removed.')
       await Promise.all([this.fetchStreams(), this.fetchMonth()])
+      return null
     },
   },
 })

@@ -18,33 +18,27 @@
     <!-- Swiss search bar: one heavy outline holding the icon, the query and the accent Search button. -->
     <form
         v-if="!props.rateLimited"
+        v-bind="$attrs"
         class="search-bar"
         :class="{ 'search-bar--compact': compact }"
         role="search"
         @submit.prevent="emit('search', search)"
     >
-        <label :for="inputId" class="sr-only">{{ label }}</label>
-        <v-icon icon="mdi-magnify" :size="compact ? 18 : 22" class="search-icon" aria-hidden="true"></v-icon>
-        <input
-            :id="inputId"
+        <v-text-field
             ref="input"
             v-model="search"
-            type="search"
+            variant="plain"
+            hide-details
+            clearable
+            persistent-clear
+            prepend-inner-icon="mdi-magnify"
             class="search-input font-mono"
+            :aria-label="label"
             :placeholder="label"
             :readonly="loading"
             autocomplete="off"
             spellcheck="false"
         />
-        <button
-            v-if="search"
-            type="button"
-            class="search-clear"
-            aria-label="Clear search"
-            @click="search = ''"
-        >
-            <v-icon size="18">mdi-close</v-icon>
-        </button>
         <v-btn
             type="submit"
             color="primary"
@@ -70,6 +64,8 @@
 import { watch, computed, ref } from 'vue'
 import { useAuthStore } from "@/store/auth"
 
+defineOptions({ inheritAttrs: false })
+
 // Typed so flags like `compact` written without a value count as true
 const props = defineProps<{
     rateLimited?: boolean
@@ -85,19 +81,19 @@ const emit = defineEmits(['input', 'search', 'authorize', 'clear'])
 
 const auth = useAuthStore()
 
-const inputId = `search-${Math.random().toString(36).slice(2, 8)}`
-const input = ref<HTMLInputElement | null>(null)
+const input = ref<{ focus: () => void } | null>(null)
 
 const search = computed({
   get() {
     return props.term ?? ''
   },
-  set(newValue) {
-    emit('input', newValue)
+  // Clearing a Vuetify field gives null
+  set(newValue: string | null) {
+    emit('input', newValue ?? '')
   }
 })
 
-watch(search, async (newSearch: string | undefined) => {
+watch(search, newSearch => {
     if(!newSearch || newSearch.length === 0){
         emit('clear')
     }
@@ -120,44 +116,28 @@ defineExpose({ focus: () => input.value?.focus() })
     outline-offset: 2px;
 }
 
-.search-icon {
-    align-self: center;
-    margin-left: 1.25rem;
-    color: rgb(var(--v-theme-subtle));
-}
-
 .search-input {
+    --bar: 64px;
     flex: 1 1 auto;
     min-width: 0;
-    height: 64px;
-    padding: 0 1rem;
-    border: 0;
-    outline: none;
-    background: transparent;
-    font-size: 1.0625rem;
-    color: rgb(var(--v-theme-on-surface));
+    padding: 0 1rem 0 1.25rem;
 }
 
-.search-input::placeholder {
-    color: rgb(var(--v-theme-subtle));
-}
-
-/* The browser's own clear button would duplicate ours */
-.search-input::-webkit-search-cancel-button {
-    display: none;
-}
-
-.search-clear {
-    display: inline-flex;
+/* One line, centered in the bar, with no space kept for a floating label */
+.search-input :deep(.v-field) {
     align-items: center;
-    justify-content: center;
-    width: 44px;
-    color: rgb(var(--v-theme-subtle));
+    font-size: 1.0625rem;
 }
 
-.search-clear:hover,
-.search-clear:focus-visible {
-    color: rgb(var(--v-theme-on-surface));
+.search-input :deep(.v-field__input) {
+    min-height: var(--bar);
+    padding: 0 0 0 0.75rem;
+}
+
+.search-input :deep(:is(.v-field__prepend-inner, .v-field__clearable)) {
+    align-items: center;
+    height: var(--bar);
+    padding-top: 0;
 }
 
 .search-button {
@@ -172,12 +152,12 @@ defineExpose({ focus: () => input.value?.focus() })
     border-width: 1px;
 }
 
-.search-bar--compact .search-icon {
-    margin-left: 0.875rem;
+.search-bar--compact .search-input {
+    --bar: 44px;
+    padding: 0 0.5rem 0 0.875rem;
 }
 
-.search-bar--compact .search-input {
-    height: 44px;
+.search-bar--compact .search-input :deep(.v-field) {
     font-size: 0.9375rem;
 }
 
@@ -207,19 +187,9 @@ defineExpose({ focus: () => input.value?.focus() })
     text-decoration: underline;
 }
 
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
 @media (max-width: 600px) {
-    .search-input {
-        height: 52px;
-        font-size: 1rem;
+    .search-bar:not(.search-bar--compact) .search-input {
+        --bar: 52px;
     }
 
     .search-button {

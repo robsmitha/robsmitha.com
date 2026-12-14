@@ -8,19 +8,20 @@
                 </p>
 
                 <span class="label d-block mb-2">Paychecks</span>
-                <p v-if="!store.streams.length" class="text-body-2 text-subtle mb-4">None yet. They show up here once a few have arrived, or you can type yours in.</p>
+                <v-skeleton-loader v-if="loading && !store.streams.length" type="list-item-two-line" class="mb-4" />
+                <p v-else-if="!store.streams.length" class="text-body-2 text-subtle mb-4">None yet. They show up here once a few have arrived, or you can type yours in.</p>
                 <ul class="list mb-4">
                     <li v-for="s in store.streams" :key="s.incomeStreamId" class="py-3">
                         <template v-if="editing?.incomeStreamId === s.incomeStreamId">
                             <div class="edit-grid">
                                 <v-text-field v-model="editing.name" label="Name" density="compact" variant="outlined" hide-details />
                                 <v-select v-model="editing.frequency" :items="frequencies" label="How often" density="compact" variant="outlined" hide-details />
-                                <v-text-field v-model="editing.anchorDate" type="date" label="A recent payday" density="compact" variant="outlined" hide-details />
+                                <DateField v-model="editing.anchorDate" label="A recent payday" density="compact" />
                                 <v-text-field v-model.number="editing.expectedAmount" type="number" step="0.01" prefix="$" label="Usual take-home" density="compact" variant="outlined" hide-details />
                             </div>
                             <div class="d-flex ga-2 mt-3">
-                                <v-btn size="small" color="primary" variant="flat" class="text-none" :loading="busy" @click="save(editing)">Save</v-btn>
-                                <v-btn size="small" variant="text" class="text-none" @click="editing = null">Cancel</v-btn>
+                                <v-btn size="small" color="primary" variant="flat" class="text-none" :loading="busy === 'edit'" :disabled="!!busy" @click="save(editing, 'edit')">Save</v-btn>
+                                <v-btn size="small" variant="text" class="text-none" :disabled="!!busy" @click="editing = null">Cancel</v-btn>
                             </div>
                         </template>
                         <div v-else class="d-flex align-center ga-3">
@@ -33,7 +34,7 @@
                             </div>
                             <span class="font-mono text-body-2 text-high-emphasis">{{ money(s.expectedAmount) }}</span>
                             <v-btn icon="mdi-pencil-outline" variant="text" size="small" :aria-label="`Edit ${s.name}`" @click="editing = { ...s }" />
-                            <v-btn icon="mdi-close" variant="text" size="small" :aria-label="`Stop counting ${s.name}`" @click="store.removeStream(s.incomeStreamId)" />
+                            <v-btn icon="mdi-close" variant="text" size="small" :loading="busy === `remove-${s.incomeStreamId}`" :disabled="!!busy" :aria-label="`Stop counting ${s.name}`" @click="remove(s.incomeStreamId)" />
                         </div>
                     </li>
                 </ul>
@@ -47,30 +48,30 @@
                                 <span class="d-block text-body-2 text-high-emphasis text-truncate">{{ p.name }}</span>
                                 <span class="d-block font-mono text-caption text-subtle">{{ frequencyLabel[p.frequency] }} · {{ p.deposits }} deposits · about {{ money(p.expectedAmount) }}</span>
                             </div>
-                            <v-btn size="small" variant="outlined" color="primary" class="text-none" prepend-icon="mdi-plus" :loading="busy" @click="save(p)">Count it</v-btn>
+                            <v-btn size="small" variant="outlined" color="primary" class="text-none" prepend-icon="mdi-plus" :loading="busy === p.merchantKey" :disabled="!!busy" @click="save(p, p.merchantKey)">Count it</v-btn>
                         </li>
                     </ul>
                 </template>
 
-                <form v-if="adding" class="mb-5" @submit.prevent="save(adding)">
+                <form v-if="adding" class="mb-5" @submit.prevent="save(adding, 'add')">
                     <div class="edit-grid">
                         <v-text-field v-model="adding.name" label="Who pays you" density="compact" variant="outlined" hide-details />
                         <v-text-field v-model.number="adding.expectedAmount" type="number" min="0" step="0.01" prefix="$" label="Take-home each time" density="compact" variant="outlined" hide-details />
                         <v-select v-model="adding.frequency" :items="frequencies" label="How often" density="compact" variant="outlined" hide-details />
-                        <v-text-field v-model="adding.anchorDate" type="date" label="Any payday" density="compact" variant="outlined" hide-details />
+                        <DateField v-model="adding.anchorDate" label="Any payday" density="compact" />
                     </div>
                     <div class="d-flex ga-2 mt-3">
-                        <v-btn size="small" color="primary" variant="flat" type="submit" :loading="busy" :disabled="!adding.name || !adding.expectedAmount || !adding.anchorDate">Save</v-btn>
+                        <v-btn size="small" color="primary" variant="flat" type="submit" :loading="busy === 'add'" :disabled="!!busy || !adding.name || !adding.expectedAmount || !adding.anchorDate">Save</v-btn>
                         <v-btn size="small" variant="text" @click="adding = null">Cancel</v-btn>
                     </div>
                 </form>
                 <v-btn v-else size="small" variant="outlined" class="mb-5" prepend-icon="mdi-plus" @click="adding = { name: '', frequency: 'Biweekly', anchorDate: '' }">Type in a paycheck</v-btn>
 
                 <span class="label d-block mb-2">{{ monthTitle }}</span>
-                <v-checkbox v-model="useOverride" density="compact" hide-details color="primary" label="Type in this month’s income instead" />
+                <v-switch v-model="useOverride" density="compact" hide-details inset color="primary" :loading="busy === 'clear' && 'primary'" :disabled="!!busy" label="Type in this month’s income instead" />
                 <div v-if="useOverride" class="d-flex ga-2 mt-2">
                     <v-text-field v-model.number="override" type="number" step="0.01" prefix="$" density="compact" variant="outlined" hide-details aria-label="This month’s income" />
-                    <v-btn color="primary" variant="flat" class="text-none" :loading="busy" @click="saveOverride(override)">Save</v-btn>
+                    <v-btn color="primary" variant="flat" class="text-none" :loading="busy === 'override'" :disabled="!!busy" @click="saveOverride(override, 'override')">Save</v-btn>
                 </div>
 
                 <p v-if="error" class="text-caption text-error mt-3" role="alert">{{ error }}</p>
@@ -95,7 +96,9 @@ const store = useBudgetStore()
 const editing = ref<IncomeStream | null>(null)
 /** A paycheck typed in before any deposit has arrived */
 const adding = ref<Partial<IncomeStream> | null>(null)
-const busy = ref(false)
+/** The button that's working; the others wait for it */
+const busy = ref<string | null>(null)
+const loading = ref(false)
 const error = ref<string | null>(null)
 const useOverride = ref(false)
 const override = ref<number | null>(null)
@@ -107,7 +110,8 @@ const monthTitle = computed(() => `${monthName(store.month)} ${store.year}`)
 
 watch(() => props.open, open => {
     if (!open) return
-    store.fetchStreams()
+    loading.value = true
+    store.fetchStreams().finally(() => { loading.value = false })
     editing.value = null
     adding.value = null
     error.value = null
@@ -117,21 +121,29 @@ watch(() => props.open, open => {
 
 // Turning the box off goes back to counting paychecks
 watch(useOverride, on => {
-    if (!on && store.data?.income.override != null) saveOverride(null)
+    if (!on && store.data?.income.override != null) saveOverride(null, 'clear')
 })
 
-async function save (stream: Partial<IncomeStream>) {
-    busy.value = true
+async function save (stream: Partial<IncomeStream>, what: string) {
+    busy.value = what
     // With no payer to go by, the server matches deposits of about this size ("entered:" keys)
     error.value = await store.saveStream(stream.merchantKey ? stream : { ...stream, merchantKey: `entered:${stream.name!.trim().toLowerCase()}` })
-    busy.value = false
+    busy.value = null
     if (!error.value) editing.value = adding.value = null
 }
 
-async function saveOverride (amount: number | null) {
-    busy.value = true
+async function remove (id: number) {
+    busy.value = `remove-${id}`
+    error.value = await store.removeStream(id)
+    busy.value = null
+}
+
+async function saveOverride (amount: number | null, what: 'override' | 'clear') {
+    busy.value = what
     error.value = await store.setIncomeOverride(amount)
-    busy.value = false
+    busy.value = null
+    // If turning it off didn't save, the switch goes back to what's saved
+    if (error.value && what === 'clear') useOverride.value = true
 }
 </script>
 

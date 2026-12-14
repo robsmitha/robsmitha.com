@@ -66,6 +66,8 @@ checks input enough to say what's wrong before the server does. The server alway
     `dayDate`). Use it rather than formatting by hand.
   - `src/services/auth.ts`: sign-in, and `PROTECTED_PATHS` (a new signed-in area goes in it).
   - `src/plugins/vuetify.ts`: the only place colors are defined.
+  - `src/components/Financial/DateField.vue`: every date on a money page. It opens Vuetify's date picker and takes and gives
+    `yyyy-mm-dd`, so a date can't shift a day with the time zone.
 - `worker/`: the `site-robsmitha` Worker (`src/index.ts`, `wrangler.jsonc`). It serves `clientapp/dist`,
   sends `www` to the bare domain, and forwards `/api/*` to the shared host as the `robsmitha` tenant with its
   edge credential. It holds no business rules. Also live at https://site-robsmitha.smithadigital.workers.dev.
@@ -90,6 +92,21 @@ There is no local backend for this site yet: the platform's local setup (`npm ru
 doesn't serve the `robsmitha` tenant. Backend behavior is proven by Elysian's tests, which run the whole
 assistant and planner flow offline with a scripted fake model. Running `deploy-worker.yml` by hand from a
 branch deploys that branch to the live site, so it is not a preview.
+
+## Building pages: Vuetify first, and show that something is happening
+
+- **Use Vuetify components and utility classes** (`v-select`, `v-text-field`, `v-btn`, `ga-2`, `text-muted`) before writing
+  your own HTML and CSS. Never use a browser's own `<select>`, `<input>`, `<textarea>`, checkbox or `type="date"`
+  or `type="month"` field: dates use `DateField`, and a month is a `v-select` of months. Write plain HTML only where
+  Vuetify has nothing that fits, such as a simple table, a `<details>` or a whole card you can click.
+- **A button that reads as a link** is `<v-btn variant="text" :ripple="false" class="link">` (styled in `MoneyPage.vue`).
+- **Everything that calls the server shows it's working, where the person tapped:**
+  - A first load shows a skeleton, never "None yet" before the answer is in.
+  - A button uses `:loading`, and only the one tapped spins. The others are disabled until it's done.
+  - A box that saves by itself shows its new value right away, with `:loading` on it until it's saved. If the save fails,
+    the old value comes back with the reason. Something that saves as soon as it's turned on or off is a `v-switch`.
+- **Don't make people wait for what they don't need.** After a save, reload only what it changed, at the same time when
+  the requests don't depend on each other.
 
 ## The budget: rules that keep the numbers right
 

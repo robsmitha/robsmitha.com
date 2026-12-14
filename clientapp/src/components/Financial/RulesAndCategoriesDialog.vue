@@ -8,7 +8,8 @@
             <v-card-text style="max-height: 60vh">
                 <template v-if="shown === 'rules'">
                     <p class="text-body-2 text-muted mb-4">Rules run on every new transaction. Changes you make by hand always win.</p>
-                    <p v-if="!store.rules.length" class="text-body-2 text-subtle">No rules yet. Tick “Always do this” on a transaction to make one.</p>
+                    <v-skeleton-loader v-if="loading && !store.rules.length" type="list-item-two-line@3" />
+                    <p v-else-if="!store.rules.length" class="text-body-2 text-subtle">No rules yet. Tick “Always do this” on a transaction to make one.</p>
                     <ul class="list">
                         <li v-for="r in store.rules" :key="r.categoryRuleId" class="d-flex align-center ga-3 py-2">
                             <div class="min-width-0 flex-grow-1">
@@ -20,13 +21,14 @@
                                     <template v-if="r.direction !== 'Any'"> · money {{ r.direction === 'Out' ? 'out' : 'in' }}</template>
                                 </span>
                             </div>
-                            <v-btn icon="mdi-delete-outline" variant="text" size="small" :aria-label="`Delete rule for ${r.value}`" @click="store.deleteRule(r.categoryRuleId)" />
+                            <v-btn icon="mdi-delete-outline" variant="text" size="small" :loading="deleting === r.categoryRuleId" :disabled="!!deleting" :aria-label="`Delete rule for ${r.value}`" @click="deleteRule(r.categoryRuleId)" />
                         </li>
                     </ul>
                 </template>
 
                 <template v-else>
                     <p class="text-body-2 text-muted mb-4">Archiving hides a category from pickers. Merge moves its transactions, rules and budget lines into another one first.</p>
+                    <v-skeleton-loader v-if="loading && !store.categories.length" type="list-item@5" />
                     <ul class="list">
                         <li v-for="c in store.categories" :key="c.financialCategoryId" class="d-flex flex-wrap align-center ga-2 py-2">
                             <v-icon size="18" class="text-subtle">{{ c.icon ?? 'mdi-tag-outline' }}</v-icon>
@@ -54,8 +56,8 @@
                         <v-text-field v-model="newName" placeholder="New category" density="compact" variant="outlined" hide-details aria-label="New category name" @keyup.enter="add" />
                         <v-btn color="primary" variant="outlined" class="text-none" :disabled="!newName.trim()" :loading="busy" @click="add">Add</v-btn>
                     </div>
-                    <p v-if="error" class="text-caption text-error mt-2" role="alert">{{ error }}</p>
                 </template>
+                <p v-if="error" class="text-caption text-error mt-2" role="alert">{{ error }}</p>
             </v-card-text>
 
             <v-card-actions class="justify-end">
@@ -81,6 +83,9 @@ const archiving = ref<number | null>(null)
 const mergeInto = ref<number | null>(null)
 const newName = ref('')
 const busy = ref(false)
+const loading = ref(false)
+/** The rule being deleted */
+const deleting = ref<number | null>(null)
 const error = ref<string | null>(null)
 
 // Keeps the last list while the dialog fades out, so it doesn't flip to the other one on close
@@ -88,8 +93,11 @@ const shown = ref<'rules' | 'categories'>('categories')
 
 watch(() => props.open, open => {
     if (open) shown.value = open
-    if (open === 'rules') store.fetchRules()
-    if (open === 'categories') store.fetchCategories()
+    if (open) {
+        loading.value = true
+        const fetching = open === 'rules' ? store.fetchRules() : store.fetchCategories()
+        fetching.finally(() => { loading.value = false })
+    }
     editing.value = null
     archiving.value = null
     error.value = null
@@ -110,14 +118,19 @@ async function run (action: () => Promise<{ success: boolean, errorMessage?: str
     busy.value = true
     error.value = null
     const response = await action()
+    if (response.success) await Promise.all([store.fetchCategories(), store.search()])
     busy.value = false
     if (!response.success) {
         error.value = response.errorMessage?.replace(/^[A-Za-z.]+: /, '') ?? 'That change couldn’t be saved.'
         return false
     }
-    await store.fetchCategories()
-    await store.search()
     return true
+}
+
+async function deleteRule (id: number) {
+    deleting.value = id
+    error.value = await store.deleteRule(id)
+    deleting.value = null
 }
 
 async function rename (c: Category) {

@@ -137,9 +137,10 @@ export const useTransactionsStore = defineStore('transactions', {
       if (response.success && typeof response.data?.counts?.needsLook === 'number') this.needsLook = response.data.counts.needsLook
     },
 
-    async deleteRule (id: number) {
-      await transactionService.deleteRule(id)
+    async deleteRule (id: number): Promise<string | null> {
+      const response = await transactionService.deleteRule(id)
       await Promise.all([this.fetchRules(), this.search()])
+      return response.success ? null : 'That rule couldn’t be deleted.'
     },
   },
 })

@@ -62,7 +62,7 @@ meta:
                                 <span class="text-subtle date">{{ shortDate(c.date) }}</span>
                                 <span class="flex-grow-1 text-muted text-truncate">{{ c.note ?? (c.source === 'Transfer' ? 'Transfer' : 'Added') }}</span>
                                 <span class="text-high-emphasis">{{ money(c.amount) }}</span>
-                                <v-btn icon="mdi-close" size="x-small" variant="text" :aria-label="`Remove ${money(c.amount)} on ${shortDate(c.date)}`" @click="store.removeContribution(c.goalContributionId)" />
+                                <v-btn icon="mdi-close" size="x-small" variant="text" :loading="removing === c.goalContributionId" :disabled="!!removing" :aria-label="`Remove ${money(c.amount)} on ${shortDate(c.date)}`" @click="remove(c.goalContributionId)" />
                             </li>
                             <li v-for="p in [...g.pastCycles].reverse()" :key="p.start" class="d-flex justify-space-between text-caption text-subtle">
                                 <span>Cycle ending {{ shortDate(p.due) }}, {{ p.due.slice(0, 4) }}</span><span>{{ money(p.saved) }} of {{ target(p.target) }}</span>
@@ -101,6 +101,14 @@ const editing = ref<Partial<Goal> | null>(null)
 const adding = ref<Goal | null>(null)
 
 onMounted(() => store.fetch())
+
+/** The added money being taken back out */
+const removing = ref<number | null>(null)
+async function remove (id: number) {
+    removing.value = id
+    await store.removeContribution(id)
+    removing.value = null
+}
 
 const d = computed(() => store.data)
 const paused = computed(() => (d.value?.goals ?? []).some(g => g.isPaused))

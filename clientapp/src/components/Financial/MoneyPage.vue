@@ -246,6 +246,21 @@ defineProps<{
     text-underline-offset: 3px;
 }
 
+/* A button that reads as a link: <v-btn variant="text" :ripple="false" class="link"> */
+.money .link.v-btn {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: normal;
+    vertical-align: baseline;
+}
+
+.money .link.v-btn > .v-btn__overlay {
+    display: none;
+}
+
 .money :is(a, button, summary):focus-visible {
     outline: 2px solid rgb(var(--v-theme-primary));
     outline-offset: 2px;
