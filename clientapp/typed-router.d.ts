@@ -53,7 +53,7 @@ declare module 'vue-router/auto/routes' {
     '/debt': RouteRecordInfo<'/debt', '/debt', Record<never, never>, Record<never, never>>,
     '/generate-code': RouteRecordInfo<'/generate-code', '/generate-code', Record<never, never>, Record<never, never>>,
     '/goals': RouteRecordInfo<'/goals', '/goals', Record<never, never>, Record<never, never>>,
-    '/investments/': RouteRecordInfo<'/investments/', '/investments', Record<never, never>, Record<never, never>>,
+    '/investments': RouteRecordInfo<'/investments', '/investments', Record<never, never>, Record<never, never>>,
     '/months': RouteRecordInfo<'/months', '/months', Record<never, never>, Record<never, never>>,
     '/oauth': RouteRecordInfo<'/oauth', '/oauth', Record<never, never>, Record<never, never>>,
     '/payday': RouteRecordInfo<'/payday', '/payday', Record<never, never>, Record<never, never>>,

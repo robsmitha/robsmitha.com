@@ -22,7 +22,7 @@ const checked = [
   'src/pages/months.vue',
   'src/pages/goals.vue',
   'src/pages/plan.vue',
-  'src/pages/investments',
+  'src/pages/investments.vue',
   'src/layouts/money.vue',
   'src/composables/usePlaidLink.ts',
   'src/composables/budgetFormat.ts',

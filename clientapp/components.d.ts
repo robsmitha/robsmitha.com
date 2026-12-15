@@ -9,6 +9,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     About: typeof import('./src/components/Home/About.vue')['default']
     AboutMe: typeof import('./src/components/AboutMe.vue')['default']
+    AlertList: typeof import('./src/components/Financial/AlertList.vue')['default']
     AssistantActionCard: typeof import('./src/components/Assistant/AssistantActionCard.vue')['default']
     AssistantChart: typeof import('./src/components/Assistant/AssistantChart.vue')['default']
     AssistantDrawer: typeof import('./src/components/Assistant/AssistantDrawer.vue')['default']
@@ -34,6 +35,7 @@ declare module 'vue' {
     DebtChart: typeof import('./src/components/Financial/DebtChart.vue')['default']
     DebtDialog: typeof import('./src/components/Financial/DebtDialog.vue')['default']
     Devicon: typeof import('./src/components/_helpers/Devicons/Devicon.vue')['default']
+    EarningsList: typeof import('./src/components/Financial/EarningsList.vue')['default']
     ErrorMessage: typeof import('./src/components/_helpers/ErrorMessage.vue')['default']
     Experience: typeof import('./src/components/Home/Experience.vue')['default']
     Features: typeof import('./src/components/Features.vue')['default']
@@ -57,6 +59,7 @@ declare module 'vue' {
     PaychecksDialog: typeof import('./src/components/Financial/PaychecksDialog.vue')['default']
     PaydaySteps: typeof import('./src/components/Financial/PaydaySteps.vue')['default']
     ProductList: typeof import('./src/components/Merchant/ProductList.vue')['default']
+    RangeBar: typeof import('./src/components/Financial/RangeBar.vue')['default']
     RepoItem: typeof import('./src/components/_helpers/RepoItem.vue')['default']
     Repos: typeof import('./src/components/Home/Repos.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
@@ -76,5 +79,6 @@ declare module 'vue' {
     UnDraw: typeof import('./src/components/_helpers/UnDraw/UnDraw.vue')['default']
     UserList: typeof import('./src/components/Merchant/UserList.vue')['default']
     ViewProduct: typeof import('./src/components/Merchant/ViewProduct.vue')['default']
+    WatchList: typeof import('./src/components/Financial/WatchList.vue')['default']
   }
 }

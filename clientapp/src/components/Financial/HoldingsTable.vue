@@ -12,6 +12,7 @@
                     <th class="text-right"><v-btn variant="text" :ripple="false" class="link" @click="sortBy('worth')">Worth{{ arrow('worth') }}</v-btn></th>
                     <th class="text-right d-none d-md-table-cell"><v-btn variant="text" :ripple="false" class="link" @click="sortBy('gain')">Gain{{ arrow('gain') }}</v-btn></th>
                     <th class="text-right d-none d-md-table-cell">Share</th>
+                    <th class="d-none d-lg-table-cell">52-week range</th>
                 </tr>
             </thead>
             <tbody>
@@ -37,6 +38,10 @@
                         <span v-if="h.gainPercent != null" class="d-block text-caption">{{ signedPercent(h.gainPercent) }}</span>
                     </td>
                     <td class="num text-right d-none d-md-table-cell text-muted">{{ h.weightPercent.toFixed(1) }}%</td>
+                    <td class="d-none d-lg-table-cell">
+                        <RangeBar v-if="h.range52" :range="h.range52" :price="h.price" />
+                        <span v-else class="text-subtle">{{ waitingForRanges ? '…' : '—' }}</span>
+                    </td>
                 </tr>
             </tbody>
         </table>
@@ -50,7 +55,7 @@ import type { HoldingRow } from '@/services/investments.service'
 
 type SortKey = 'symbol' | 'day' | 'worth' | 'gain'
 
-const props = defineProps<{ holdings: HoldingRow[] }>()
+const props = defineProps<{ holdings: HoldingRow[], waitingForRanges?: boolean }>()
 
 const sortKey = ref<SortKey>('worth')
 const descending = ref(true)
