@@ -54,8 +54,10 @@ checks input enough to say what's wrong before the server does. The server alway
 ## Repo layout
 
 - `clientapp/`: Vue 3, Vuetify 3, Vite, TypeScript, Pinia. Yarn.
-  - `src/pages/`: file-based routes (`unplugin-vue-router`). Routes with parameters that need names or props
-    are declared in `src/router/index.ts`.
+  - `src/pages/`: file-based routes (`unplugin-vue-router`). A page is one file, `pages/name.vue`, never
+    `pages/name/index.vue`: a folder makes a parent route, the parent gets the default layout, and the page is
+    wrapped again in its own (two app bars, two footers; it happened to `/plan` and `/investments`). Routes with
+    parameters that need names or props are declared in `src/router/index.ts`.
   - `src/components/`: imported automatically by file name. `Financial/` holds budget pieces, and `Assistant/` the
     drawer. `Financial/MoneyPage.vue` is the frame and shared styles every money page uses.
   - `src/layouts/`: `default`, `landing` (home), and `money` (the money pages' drawer). A page picks one in a
