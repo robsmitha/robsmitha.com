@@ -1,0 +1,219 @@
+<!-- One stock's or fund's page (docs/investments-plan.md, phase 4), at /investments/:symbol. Declared in
+     router/index.ts, not under pages/, so it isn't a child of /investments and gets the money layout once. -->
+<template>
+    <MoneyPage :title="title" :sub="sub" :error="store.error" :loading="!d && !store.notFound && (store.loading || !store.error)">
+        <template #before>
+            <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/investments" aria-label="Back to Investments" />
+        </template>
+        <template v-if="d" #actions>
+            <v-btn v-if="!d.position" :color="d.watching ? undefined : 'primary'" :variant="d.watching ? 'outlined' : 'flat'" class="text-none"
+                :prepend-icon="d.watching ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" :loading="store.busy" @click="store.toggleWatch">
+                {{ d.watching ? 'Stop watching' : 'Watch' }}
+            </v-btn>
+        </template>
+
+        <div v-if="store.notFound" class="card pa-6 text-center">
+            <p class="text-body-1 text-high-emphasis mb-1">Finnhub doesn’t have {{ symbol.toUpperCase() }} as a US stock or fund</p>
+            <p class="text-body-2 text-muted mb-4">Check the symbol, or search for it from your watch list.</p>
+            <v-btn color="primary" variant="flat" class="text-none" to="/investments">Back to Investments</v-btn>
+        </div>
+
+        <template v-if="d">
+            <v-alert v-if="store.watchError" type="warning" variant="tonal" density="compact" role="alert">{{ store.watchError }}</v-alert>
+            <v-alert v-if="d.providerDown" type="warning" variant="tonal" density="compact">
+                Finnhub isn’t answering for some of this right now, so some figures are older or missing.
+            </v-alert>
+            <v-alert v-else-if="waitingLong" type="info" variant="tonal" density="compact">
+                Waiting on Finnhub’s limit for some figures. They fill in on their own in a moment.
+            </v-alert>
+
+            <dl class="figs">
+                <div>
+                    <dt>Price</dt>
+                    <dd v-if="d.quote" class="text-high-emphasis" :class="{ 'text-muted': d.quote.source !== 'live' }">{{ money(d.quote.price) }}</dd>
+                    <dd v-else class="text-subtle">{{ waiting('quote') ? '…' : '—' }}</dd>
+                    <small>{{ priceNote }}</small>
+                </div>
+                <div>
+                    <dt>Today</dt>
+                    <dd :class="moveClass(d.quote?.changePercent)">{{ signedPercent(d.quote?.changePercent) }}</dd>
+                    <small>{{ d.quote?.change == null ? '—' : `${signedMoney(d.quote.change)} a share` }}{{ spyNote }}</small>
+                </div>
+                <template v-if="p">
+                    <div>
+                        <dt>Yours is worth</dt>
+                        <dd class="text-high-emphasis">{{ money(p.worth) }}</dd>
+                        <small>{{ shares(p.shares) }}, {{ p.weightPercent.toFixed(1) }}% of your investments</small>
+                    </div>
+                    <div>
+                        <dt>Gain since you bought</dt>
+                        <dd :class="moveClass(p.gain)">{{ signedMoney(p.gain) }}</dd>
+                        <small>{{ p.averageCost == null ? 'What you paid isn’t known' : `${signedPercent(p.gainPercent)}, at ${money(p.averageCost)} a share` }}</small>
+                    </div>
+                </template>
+            </dl>
+            <p v-if="p?.note" class="dim mt-n4 mb-0">{{ p.note }}</p>
+            <p v-if="p && p.accounts.length > 1" class="dim mt-n4 mb-0">
+                In {{ p.accounts.map(a => `${a.name}${a.mask ? ` ••${a.mask}` : ''} (${shares(a.shares)})`).join(', ') }}
+            </p>
+
+            <section class="panel" aria-labelledby="closes">
+                <div class="panel-head">
+                    <h2 id="closes">Closes we’ve saved</h2>
+                    <span class="dim">Adjusted for splits</span>
+                </div>
+                <CloseChart v-if="d.closes.length > 1" :closes="d.closes" :gaps="d.gaps" :live="live" :average-cost="p?.averageCost" />
+                <p v-else class="dim mb-0">{{ closesNote }}</p>
+                <p class="dim mb-0">
+                    Price history is a paid Finnhub feature, so this line grows by one close a day.
+                    <template v-if="d.gaps.length">Breaks in the line are days a close wasn’t saved.</template>
+                    <template v-for="s in d.splits" :key="s.date"> Closes before {{ shortDate(s.date) }} are divided by {{ s.factor }} for a split.</template>
+                </p>
+            </section>
+
+            <div class="cols">
+                <section class="panel" aria-labelledby="returns">
+                    <div class="panel-head">
+                        <h2 id="returns">Against the S&amp;P 500</h2>
+                        <span class="dim">To the last close</span>
+                    </div>
+                    <v-skeleton-loader v-if="waiting('returns') && !d.returns.some(r => r.own != null)" type="list-item-two-line, list-item-two-line" />
+                    <ReturnsChart v-else :symbol="d.symbol" :returns="d.returns" />
+                </section>
+
+                <section class="panel" aria-labelledby="range">
+                    <div class="panel-head">
+                        <h2 id="range">52-week range</h2>
+                    </div>
+                    <template v-if="d.range52">
+                        <RangeBar :range="d.range52" :price="d.quote?.price" ends />
+                        <p class="dim mb-0">{{ rangeNote }}</p>
+                    </template>
+                    <v-skeleton-loader v-else-if="waiting('returns')" type="list-item" />
+                    <p v-else class="dim mb-0">Finnhub has no 52-week range for {{ d.symbol }}.</p>
+                </section>
+            </div>
+
+            <template v-if="d.kind === 'stock'">
+                <div class="cols">
+                    <section class="panel" aria-labelledby="eps">
+                        <div class="panel-head">
+                            <h2 id="eps">Earnings per share</h2>
+                        </div>
+                        <p v-if="d.nextReport" class="text-body-2 mb-0">
+                            Next report {{ dayDate(d.nextReport.date) }}{{ hourText }}{{ d.nextReport.epsExpected == null ? '' : `, ${money(d.nextReport.epsExpected)} a share expected` }}.
+                        </p>
+                        <v-skeleton-loader v-if="waiting('eps') && !d.eps?.length" type="table-row, table-row" />
+                        <EpsTable v-else-if="d.eps?.length" :eps="d.eps" />
+                        <p v-else class="dim mb-0">Finnhub has no earnings reports for {{ d.symbol }}.</p>
+                    </section>
+
+                    <section class="panel" aria-labelledby="ratings">
+                        <div class="panel-head">
+                            <h2 id="ratings">What analysts say</h2>
+                        </div>
+                        <v-skeleton-loader v-if="waiting('ratings') && !d.ratings" type="list-item-two-line, list-item-two-line" />
+                        <RatingsBar v-else-if="d.ratings" :now="d.ratings.now" :before="d.ratings.before" />
+                        <p v-else class="dim mb-0">No analysts’ ratings from Finnhub for {{ d.symbol }}.</p>
+                    </section>
+                </div>
+
+                <section v-if="d.keyNumbers" class="panel" aria-labelledby="keys">
+                    <div class="panel-head">
+                        <h2 id="keys">Key numbers</h2>
+                        <span class="dim">Over the last 12 months</span>
+                    </div>
+                    <KeyNumbers :numbers="d.keyNumbers" />
+                </section>
+
+                <section class="panel" aria-labelledby="insiders">
+                    <div class="panel-head">
+                        <h2 id="insiders">Insiders</h2>
+                        <span class="dim">Last 90 days</span>
+                    </div>
+                    <v-skeleton-loader v-if="waiting('insiders') && !d.insiders?.length" type="list-item-two-line, list-item-two-line" />
+                    <InsiderList v-else-if="d.insiders" :trades="d.insiders" :net="d.insiderNet90Days" />
+                </section>
+            </template>
+            <p v-else class="dim mb-0">A fund has no earnings, analysts’ ratings or insiders, so they aren’t shown.</p>
+
+            <section class="panel" aria-labelledby="news">
+                <div class="panel-head">
+                    <h2 id="news">News</h2>
+                    <span class="dim">Last 3 days</span>
+                </div>
+                <InvestmentNews :symbol="d.symbol" />
+            </section>
+        </template>
+    </MoneyPage>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { clockTime, dayDate, money, moveClass, shortDate, signedMoney, signedPercent } from '@/composables/budgetFormat'
+import type { StockPart } from '@/services/investments.service'
+import { useInvestmentStockStore } from '@/store/investmentStock'
+
+const props = defineProps<{ symbol: string }>()
+const store = useInvestmentStockStore()
+const d = computed(() => store.data)
+const p = computed(() => d.value?.position ?? null)
+
+const title = computed(() => d.value?.symbol ?? props.symbol.toUpperCase())
+const sub = computed(() => d.value ? [d.value.name !== d.value.symbol ? d.value.name : null, d.value.kind === 'fund' ? 'Fund' : null,
+    d.value.exchange, d.value.industry].filter(Boolean).join(' · ') : null)
+
+const waiting = (part: StockPart) => !!d.value?.pending.includes(part)
+
+const shares = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${n === 1 ? 'share' : 'shares'}`
+
+const priceNote = computed(() => {
+    const q = d.value?.quote
+    if (!q) return waiting('quote') ? 'Waiting for a live price' : 'No live price'
+    const time = `${clockTime(q.at)}${d.value!.market.isOpen ? '' : `, ${shortDate(q.at.slice(0, 10))}`}`
+    return q.source === 'live' ? `As of ${time}` : `From ${time}. Finnhub isn’t answering.`
+})
+
+const spyNote = computed(() => d.value?.spyChangePercent == null ? '' : `; the S&P 500 ${signedPercent(d.value.spyChangePercent)}`)
+
+/** Today's price after the last close, while the market is open */
+const live = computed(() => d.value?.quote && d.value.market.isOpen ? { date: d.value.market.sessionDate, price: d.value.quote.price } : null)
+
+const closesNote = computed(() => {
+    const c = d.value?.closes ?? []
+    return c.length === 1
+        ? `One close saved so far: ${money(c[0].close)} on ${shortDate(c[0].date)}. The line starts with the next one.`
+        : 'No closes saved yet. The first is saved after today’s close.'
+})
+
+const rangeNote = computed(() => {
+    const r = d.value?.range52
+    const cost = p.value?.averageCost
+    if (!r) return ''
+    const where = `${money(r.low)} to ${money(r.high)}, including today.`
+    if (cost == null) return where
+    if (r.costAt != null) return `${where} The thin line is your average cost, ${money(cost)}.`
+    return `${where} Your average cost, ${money(cost)}, is ${cost < r.low ? 'below the low' : 'above the high'}.`
+})
+
+const hourText = computed(() => {
+    const h = d.value?.nextReport?.hour
+    return h === 'before-open' ? ', before the open' : h === 'after-close' ? ', after the close' : ''
+})
+
+// Say so only when a pending part has kept its skeleton a while
+const waitingLong = ref(false)
+let waitTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => d.value?.pending.length ?? 0, n => {
+    if (waitTimer) clearTimeout(waitTimer)
+    waitingLong.value = false
+    if (n) waitTimer = setTimeout(() => { waitingLong.value = true }, 5000)
+}, { immediate: true })
+
+onMounted(() => store.start(props.symbol))
+onBeforeUnmount(() => {
+    store.stop()
+    if (waitTimer) clearTimeout(waitTimer)
+})
+watch(() => props.symbol, s => store.start(s))
+</script>
