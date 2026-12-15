@@ -1,10 +1,15 @@
 // One stock's or fund's page: refreshed each minute while the market is open and the page is in view, and asked
-// again for parts that waited on Finnhub's limit
+// again for parts that waited on Finnhub's limit, or every 2 minutes while its two years of closes are loading
 import { defineStore } from 'pinia'
 import investmentsService, { type Stock } from '@/services/investments.service'
 import { message } from '@/store/payday'
 
 const SHORTEST = 15
+
+/** While the closes are loading, ask again this often, even with the market closed */
+const WHILE_LOADING = 120
+
+const loadingHistory = (d: Stock | null) => d?.history?.state === 'loading'
 
 export const useInvestmentStockStore = defineStore('investmentStock', {
   state: () => ({
@@ -70,14 +75,15 @@ export const useInvestmentStockStore = defineStore('investmentStock', {
       this.stopTimer()
       if (!this.open || document.visibilityState !== 'visible') return
       const d = this.data
-      const wait = d?.pending.length && d.retryAfterSeconds != null ? d.retryAfterSeconds : d?.refreshAfterSeconds ?? null
+      let wait = d?.pending.length && d.retryAfterSeconds != null ? d.retryAfterSeconds : d?.refreshAfterSeconds ?? null
+      if (loadingHistory(d)) wait = Math.min(wait ?? WHILE_LOADING, WHILE_LOADING)
       if (wait == null) return
       this.timer = setTimeout(() => this.fetch(), Math.max(SHORTEST, wait) * 1000)
     },
 
     onVisibility () {
       if (document.visibilityState !== 'visible') this.stopTimer()
-      else if (this.data?.refreshAfterSeconds != null || this.data?.pending.length) this.fetch()
+      else if (this.data?.refreshAfterSeconds != null || this.data?.pending.length || loadingHistory(this.data)) this.fetch()
     },
 
     async toggleWatch () {
@@ -94,6 +100,8 @@ export const useInvestmentStockStore = defineStore('investmentStock', {
       }
       this.watchError = null
       if (this.data) this.data.watching = !d.watching
+      // Watching it queues its two years of closes: ask again so the page says they're loading
+      if (!d.watching && d.history?.state === 'not-tracked') void this.fetch()
     },
   },
 })

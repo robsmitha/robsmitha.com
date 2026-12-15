@@ -1,7 +1,7 @@
 // The Investments page: worth now and today's moves, refreshed while the market is open and the page is in view;
-// earnings dates beside them; and the watch list
+// earnings dates and the economy beside them; and the watch list
 import { defineStore } from 'pinia'
-import investmentsService, { type Earnings, type Investments, type SymbolSearch } from '@/services/investments.service'
+import investmentsService, { type Earnings, type Economy, type Investments, type SymbolSearch } from '@/services/investments.service'
 import { message } from '@/store/payday'
 
 /** Never ask more often than this, whatever the server says */
@@ -14,6 +14,11 @@ export const useInvestmentsStore = defineStore('investments', {
     error: null as string | null,
     earnings: null as Earnings | null,
     earningsError: null as string | null,
+    /** The economy panel: from FRED, on its own request so a slow FRED never holds up prices */
+    economy: null as Economy | null,
+    economyLoading: false,
+    economyError: null as string | null,
+    economyTimer: null as ReturnType<typeof setTimeout> | null,
     /** The symbol being added or removed */
     busy: null as string | null,
     watchError: null as string | null,
@@ -56,6 +61,26 @@ export const useInvestmentsStore = defineStore('investments', {
       }
     },
 
+    /** The economy's figures change at most once a day: asked for when the page opens, and again only when the server says to */
+    async fetchEconomy () {
+      if (this.economyTimer) clearTimeout(this.economyTimer)
+      this.economyTimer = null
+      if (this.economyLoading) return
+      this.economyLoading = true
+      const response = await investmentsService.getEconomy()
+      this.economyLoading = false
+      if (!response.success || !Array.isArray(response.data?.coming)) {
+        if (!this.economy) this.economyError = 'The economy’s figures couldn’t be loaded. Try again in a moment.'
+        return
+      }
+      this.economyError = null
+      this.economy = response.data
+      const retry = this.economy?.retryAfterSeconds
+      if (this.watching && retry != null) {
+        this.economyTimer = setTimeout(() => this.fetchEconomy(), Math.max(SHORTEST, retry) * 1000)
+      }
+    },
+
     /** Ask again for pending parts, or for fresh prices each minute while the market is open */
     schedule () {
       this.stopTimer()
@@ -73,11 +98,11 @@ export const useInvestmentsStore = defineStore('investments', {
       this.timer = null
     },
 
-    /** The page opened: prices and earnings at once, neither waiting for the other */
+    /** The page opened: prices, earnings and the economy at once, none waiting for another */
     start () {
       this.watching = true
       document.addEventListener('visibilitychange', this.onVisibility)
-      return Promise.all([this.fetch(), this.fetchEarnings()])
+      return Promise.all([this.fetch(), this.fetchEarnings(), this.fetchEconomy()])
     },
 
     stop () {
@@ -85,6 +110,8 @@ export const useInvestmentsStore = defineStore('investments', {
       this.stopTimer()
       if (this.earningsTimer) clearTimeout(this.earningsTimer)
       this.earningsTimer = null
+      if (this.economyTimer) clearTimeout(this.economyTimer)
+      this.economyTimer = null
       document.removeEventListener('visibilitychange', this.onVisibility)
     },
 
