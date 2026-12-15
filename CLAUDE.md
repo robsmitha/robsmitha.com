@@ -25,12 +25,12 @@ Act like it:
 ## What this site is
 
 robsmitha.com is Rob Smitha's personal site and a private money app, on the shared Elysian backend as the
-`robsmitha` tenant (modules `finance`, `assistant`, `congress`, `code`). It is not a photography site: none
+`robsmitha` tenant (modules `finance`, `assistant`, `congress`, `code`, `investments`). It is not a photography site: none
 of the platform's template, placement or gallery rules apply here.
 
 - **Public:** home and about, GitHub repos and code search, code generation, and a Congress bill tracker.
 - **Signed in:** saved bills; the money pages, which share a drawer (`layouts/money.vue`): `/payday` (the first one:
-  what to do with each paycheck), `/budget`, `/transactions`, `/debt`, `/months`, `/goals`, `/accounts` and `/plan`
+  what to do with each paycheck), `/budget`, `/transactions`, `/debt`, `/months`, `/investments` (live prices on what the brokerages hold, docs/investments-plan.md), `/goals`, `/accounts` and `/plan`
   (plan settings), described in docs/payday-plan.md; and the assistant drawer. `/dashboard`, `/spending`, `/views`,
   `/payoff`, `/cards`, `/plan/debt` and `/plan/budget` redirect. `/users` and `/products` are admin pages.
 

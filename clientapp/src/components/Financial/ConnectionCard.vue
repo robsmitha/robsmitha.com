@@ -111,6 +111,7 @@
                             </v-table>
                         </div>
                         <p class="text-caption text-subtle mt-1 mb-0">{{ pricesNote(account.holdings) }}</p>
+                        <router-link v-if="account.holdings.length" to="/investments" class="text-body-2">See live prices on Investments</router-link>
                     </template>
                 </div>
             </li>
