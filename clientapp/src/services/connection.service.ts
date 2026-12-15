@@ -18,6 +18,27 @@ export type ConnectionAccount = {
   creditLimit: number | null
   isoCurrencyCode: string | null
   budgetRole: BudgetRole
+  /** What an investment account holds, largest first. Null unless the connection was linked for holdings */
+  holdings: Holding[] | null
+}
+
+/** One position in an investment account, as the brokerage last reported it (not a live quote) */
+export type Holding = {
+  /** Null for cash and some funds and bonds: show the name */
+  ticker: string | null
+  name: string
+  /** equity, etf, mutual fund, cash, fixed income, derivative, cryptocurrency, other */
+  type: string | null
+  isCash: boolean
+  quantity: number
+  price: number | null
+  /** yyyy-mm-dd: the day the brokerage's price is from */
+  priceAsOf: string | null
+  value: number
+  costBasis: number | null
+  /** Value less cost basis, worked out on the server; null without a cost basis */
+  gain: number | null
+  isoCurrencyCode: string | null
 }
 
 export type Connection = {
@@ -46,8 +67,11 @@ export type SyncActivity = {
 
 export type ConnectionsResponse = { connections: Connection[], recentSyncs: SyncActivity[] }
 
-/** Plaid Link modes: link a new bank, sign in to one again, or choose which accounts it shares */
-export type LinkMode = 'add' | 'reconnect' | 'accounts'
+/**
+ * Plaid Link modes: link a new bank, link a brokerage for its holdings, sign in to one again, or choose which accounts
+ * it shares. A brokerage is its own link: Plaid won't let a login with only brokerage accounts through a bank link.
+ */
+export type LinkMode = 'add' | 'investments' | 'reconnect' | 'accounts'
 
 export type LinkedAccountInput = { name: string, mask: string | null, subtype: string | null }
 
@@ -56,8 +80,8 @@ export const connectionService = {
 
   createLinkToken (mode: LinkMode, institutionAccessItemId?: number) {
     const params = new URLSearchParams()
-    if (mode !== 'add' && institutionAccessItemId) params.set('institutionAccessItemId', String(institutionAccessItemId))
-    if (mode === 'accounts') params.set('mode', 'accounts')
+    if ((mode === 'reconnect' || mode === 'accounts') && institutionAccessItemId) params.set('institutionAccessItemId', String(institutionAccessItemId))
+    if (mode === 'accounts' || mode === 'investments') params.set('mode', mode)
     const query = params.toString()
     return elysianClient.postData(`/api/CreateFinancialLinkToken${query ? `?${query}` : ''}`, {})
   },

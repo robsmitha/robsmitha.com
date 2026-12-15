@@ -79,6 +79,40 @@
                 <span class="text-body-2 text-high-emphasis balance">
                     {{ account.currentBalance != null ? currency(account.currentBalance, account.isoCurrencyCode) : '—' }}
                 </span>
+
+                <div v-if="account.holdings" class="holdings w-100">
+                    <p v-if="!account.holdings.length" class="text-body-2 text-subtle mb-0">
+                        {{ connection.lastSyncedAt ? 'Nothing is held in this account right now.' : 'Holdings appear after the first sync.' }}
+                    </p>
+                    <template v-else>
+                        <div class="table-scroll">
+                            <v-table density="compact" class="bg-transparent">
+                                <thead>
+                                    <tr>
+                                        <th>Holding</th>
+                                        <th class="text-right">Shares</th>
+                                        <th class="text-right">Price</th>
+                                        <th class="text-right">Value</th>
+                                        <th class="text-right">Gain</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(h, i) in account.holdings" :key="i">
+                                        <td class="holding-name">
+                                            <span class="d-block text-body-2 text-high-emphasis font-weight-bold">{{ holdingLabel(h) }}</span>
+                                            <span v-if="holdingDetail(h)" class="d-block text-caption text-subtle text-truncate">{{ holdingDetail(h) }}</span>
+                                        </td>
+                                        <td class="font-mono text-right">{{ h.isCash ? '—' : shares(h.quantity) }}</td>
+                                        <td class="font-mono text-right">{{ h.isCash || h.price == null ? '—' : currency(h.price, h.isoCurrencyCode) }}</td>
+                                        <td class="font-mono text-right text-high-emphasis">{{ currency(h.value, h.isoCurrencyCode) }}</td>
+                                        <td class="font-mono text-right" :class="gainClass(h)">{{ gainText(h) }}</td>
+                                    </tr>
+                                </tbody>
+                            </v-table>
+                        </div>
+                        <p class="text-caption text-subtle mt-1 mb-0">{{ pricesNote(account.holdings) }}</p>
+                    </template>
+                </div>
             </li>
             <li v-if="!connection.accounts.length" class="px-5 py-4 text-body-2 text-subtle">
                 Accounts appear after the first sync.
@@ -90,7 +124,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import moment from 'moment'
-import type { BudgetRole, Connection, ConnectionAccount, LinkMode } from '@/services/connection.service'
+import { shortDate } from '@/composables/budgetFormat'
+import type { BudgetRole, Connection, ConnectionAccount, Holding, LinkMode } from '@/services/connection.service'
 
 const props = defineProps<{
     connection: Connection
@@ -172,6 +207,39 @@ function accountIcon (account: ConnectionAccount) {
 function currency (amount: number, code?: string | null) {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: code || 'USD' }).format(amount)
 }
+
+// Fractional shares show up to four places; whole shares show none
+const shareFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 })
+const shares = (quantity: number) => shareFormat.format(quantity)
+
+/** The ticker when there is one; cash and untickered funds go by their name */
+function holdingLabel (h: Holding) {
+    return h.ticker ?? (h.isCash ? 'Cash' : h.name)
+}
+
+function holdingDetail (h: Holding) {
+    if (h.ticker) return h.name
+    return h.isCash ? null : h.type
+}
+
+function gainText (h: Holding) {
+    if (h.gain == null) return '—'
+    const text = currency(Math.abs(h.gain), h.isoCurrencyCode)
+    return h.gain > 0 ? `+${text}` : h.gain < 0 ? `−${text}` : text
+}
+
+function gainClass (h: Holding) {
+    if (h.gain == null || h.gain === 0) return 'text-subtle'
+    return h.gain > 0 ? 'text-success' : 'text-error'
+}
+
+/** Prices are the brokerage's own, usually the last close: say when, so nobody reads them as live */
+function pricesNote (holdings: Holding[]) {
+    const latest = holdings.map(h => h.priceAsOf).filter((d): d is string => !!d).sort().at(-1)
+    return latest
+        ? `Prices from ${props.connection.institutionName} as of ${shortDate(latest)}, not live quotes. Gain is value less what you paid, where the brokerage reports it.`
+        : `Prices from ${props.connection.institutionName}'s last update, not live quotes.`
+}
 </script>
 
 <style scoped>
@@ -231,5 +299,18 @@ function currency (amount: number, code?: string | null) {
 .balance {
     min-width: 96px;
     text-align: right;
+}
+
+/* Under its account, indented past the icon so it reads as that account's */
+.holdings {
+    padding-left: 30px;
+}
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.holding-name {
+    max-width: 260px;
 }
 </style>
