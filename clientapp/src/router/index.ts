@@ -13,6 +13,7 @@ import search from '@/pages/search.vue'
 
 import { RouteLocationNormalized } from 'vue-router';
 import { auth, isProtected, sessionExpiredPath, sessionHasEnded, signInPath } from '@/services/auth'
+import { stockPath } from '@/services/investments.service'
 import pinia from '@/store'
 import { useAuthStore } from '@/store/auth'
 const routes = [
@@ -28,15 +29,36 @@ const routes = [
     component: repo,
     props: true
   },
-  // A stock's page: declared here, not as pages/investments/[symbol].vue, so it isn't a child of /investments and
-  // gets the money layout once
+  // Markets' other pages and a stock's page: declared here, not under pages/markets/, so they aren't children of
+  // /markets and get the markets layout once. Stocks have a path of their own, so a symbol can't be a page's name.
   {
-    path: '/investments/:symbol',
+    path: '/markets/watch',
+    name: 'markets-watch',
+    component: () => import('@/views/MarketsWatch.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/news',
+    name: 'markets-news',
+    component: () => import('@/views/MarketsNews.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/calendar',
+    name: 'markets-calendar',
+    component: () => import('@/views/MarketsCalendar.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/stocks/:symbol',
     name: 'investment-stock',
     component: () => import('@/views/InvestmentStock.vue'),
     props: true,
-    meta: { layout: 'money' },
+    meta: { layout: 'markets' },
   },
+  // Investments moved out of the money pages into Markets
+  { path: '/investments', redirect: '/markets' },
+  { path: '/investments/:symbol', redirect: (to: { params: Record<string, string | string[]> }) => stockPath(String(to.params.symbol)) },
   // Pages that were replaced. Payday took over from the dashboard, and Debt from the payoff plan (docs/payday-plan.md)
   { path: '/dashboard', redirect: '/payday' },
   { path: '/spending', redirect: '/payday' },

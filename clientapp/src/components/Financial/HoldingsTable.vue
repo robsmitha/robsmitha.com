@@ -18,7 +18,7 @@
             <tbody>
                 <tr v-for="h in sorted" :key="h.symbol ?? h.name">
                     <td>
-                        <router-link v-if="h.symbol" :to="`/investments/${h.symbol}`" class="sym-link d-block text-body-2 font-weight-bold text-high-emphasis">{{ h.symbol }}</router-link>
+                        <router-link v-if="h.symbol" :to="stockPath(h.symbol)" class="sym-link d-block text-body-2 font-weight-bold text-high-emphasis">{{ h.symbol }}</router-link>
                         <span v-else class="d-block text-body-2 font-weight-bold text-high-emphasis">{{ h.name }}</span>
                         <span v-if="h.symbol" class="d-block text-caption text-subtle text-truncate name">{{ h.name }}</span>
                         <span v-if="h.accounts.length > 1" class="d-block text-caption text-subtle">In {{ h.accounts.length }} accounts</span>
@@ -52,7 +52,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { clockTime, money, moveClass, shortDate, signedMoney, signedPercent } from '@/composables/budgetFormat'
-import type { HoldingRow } from '@/services/investments.service'
+import { stockPath, type HoldingRow } from '@/services/investments.service'
 
 type SortKey = 'symbol' | 'day' | 'worth' | 'gain'
 

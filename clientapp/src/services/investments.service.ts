@@ -109,6 +109,17 @@ export type Filing = {
   url: string
 }
 
+/** One filing on the News page. symbols: share classes of one company (GOOG and GOOGL) file once for both; owned: one of them is held */
+export type FilingListItem = { symbols: string[], owned: boolean, filing: Filing }
+
+/** Every held and watched stock's 8-Ks from the last 90 days, newest first */
+export type FilingFeed = {
+  items: FilingListItem[]
+  pending: boolean
+  retryAfterSeconds: number | null
+  providerDown: boolean
+}
+
 export type Alert = {
   symbol: string
   kind: AlertKind
@@ -266,6 +277,7 @@ const investmentsService = {
   /** Null phrases means the suggested ones */
   saveNewsFilter: (phrases: string[] | null, showHidden: boolean) => elysianClient.postData('/api/SaveInvestmentNewsFilter', { phrases, showHidden }),
   getEconomy: () => elysianClient.getData('/api/GetEconomy'),
+  getFilings: () => elysianClient.getData('/api/GetInvestmentFilings'),
   getStock: (symbol: string) => elysianClient.getData(`/api/GetInvestmentStock?symbol=${encodeURIComponent(symbol)}`),
 }
 
@@ -273,3 +285,6 @@ export default investmentsService
 
 /** A filing link is shown only when it goes to the filing on sec.gov (the server builds it; this is the page's own check) */
 export const secLink = (url: string | null | undefined) => !!url && url.startsWith('https://www.sec.gov/Archives/edgar/data/')
+
+/** A stock's or fund's page in Markets. The symbol is the server's; encoded so a stray character can't change the path */
+export const stockPath = (symbol: string) => `/markets/stocks/${encodeURIComponent(symbol)}`

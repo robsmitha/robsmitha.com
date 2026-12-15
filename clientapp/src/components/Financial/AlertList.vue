@@ -3,7 +3,7 @@
     <ul class="plain alerts">
         <li v-for="a in alerts" :key="a.symbol" class="ln">
             <span>
-                <router-link :to="`/investments/${a.symbol}`" class="sym-link font-weight-bold text-high-emphasis">{{ a.symbol }}</router-link> {{ sentence(a) }}
+                <router-link :to="stockPath(a.symbol)" class="sym-link font-weight-bold text-high-emphasis">{{ a.symbol }}</router-link> {{ sentence(a) }}
                 <template v-if="a.kind === 'filing' && a.filing">
                     (<a v-if="secLink(a.filing.url)" :href="a.filing.url" target="_blank" rel="noopener noreferrer" class="text-medium-emphasis">SEC filing, {{ shortDate(a.filing.filedOn) }}</a><template v-else>SEC filing, {{ shortDate(a.filing.filedOn) }}</template>)
                 </template>
@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import { money, shortDate } from '@/composables/budgetFormat'
-import { secLink, type Alert } from '@/services/investments.service'
+import { secLink, stockPath, type Alert } from '@/services/investments.service'
 
 defineProps<{ alerts: Alert[] }>()
 

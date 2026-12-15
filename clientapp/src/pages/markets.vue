@@ -1,12 +1,13 @@
 <route lang="yaml">
 meta:
-  layout: money
+  layout: markets
 </route>
 
-<!-- Investments (docs/investments-plan.md, phases 1 to 4): what the linked brokerages hold, priced live, a watch
-     list and news; each symbol opens its own page (views/InvestmentStock.vue). Shares and what was paid come from
-     the brokerage through Plaid; prices, ranges, earnings dates and headlines from the server's market data. The
-     economy panel is docs/investments-data-plan.md, Phase 6, from FRED. -->
+<!-- Markets › Investments (docs/investments-plan.md, phases 1 to 4): how the linked brokerages' holdings are doing
+     today, priced live, and what's worth a look; each symbol opens its own page (views/InvestmentStock.vue). Shares
+     and what was paid come from the brokerage through Plaid; prices and ranges from the server's market data. The
+     watch list, news and the economy have their own Markets pages (views/Markets*.vue); the soonest of what's
+     coming up shows here too. -->
 <template>
     <MoneyPage title="Investments" :sub="sub" :error="store.error" :loading="!d && (store.loading || !store.error)">
         <template v-if="d">
@@ -15,7 +16,10 @@ meta:
             <div v-if="!hasHoldings" class="card pa-6 text-center">
                 <v-icon size="36" class="text-subtle mb-2">mdi-chart-line</v-icon>
                 <p class="text-body-1 text-high-emphasis mb-1">No investments linked yet</p>
-                <p class="text-body-2 text-muted mb-4">Link a brokerage on Accounts, and what it holds shows here priced live. You can watch stocks below meanwhile.</p>
+                <p class="text-body-2 text-muted mb-4">
+                    Link a brokerage on Accounts, and what it holds shows here priced live. You can follow stocks on your
+                    <router-link to="/markets/watch">watch list</router-link> meanwhile.
+                </p>
                 <v-btn color="primary" variant="flat" class="text-none" to="/accounts" prepend-icon="mdi-bank-outline">Go to Accounts</v-btn>
             </div>
             <InvestmentFigures v-else :totals="d.totals" />
@@ -34,53 +38,30 @@ meta:
                 <AlertList :alerts="d.alerts" />
             </section>
 
-            <section v-if="d.holdings.length" class="panel" aria-labelledby="moved">
-                <div class="panel-head">
-                    <h2 id="moved">What moved your balance today</h2>
-                    <span class="dim">{{ d.market.isOpen ? 'So far today' : `On ${dayDate(d.market.sessionDate)}` }}</span>
-                </div>
-                <MovesChart :holdings="d.holdings" />
-            </section>
+            <div class="cols">
+                <section v-if="d.holdings.length" class="panel" aria-labelledby="moved">
+                    <div class="panel-head">
+                        <h2 id="moved">What moved your balance today</h2>
+                        <span class="dim">{{ d.market.isOpen ? 'So far today' : `On ${dayDate(d.market.sessionDate)}` }}</span>
+                    </div>
+                    <MovesChart :holdings="d.holdings" />
+                </section>
+
+                <section class="panel" aria-labelledby="coming">
+                    <div class="panel-head">
+                        <h2 id="coming">Coming up</h2>
+                        <router-link to="/markets/calendar" class="text-body-2">Economy &amp; calendar</router-link>
+                    </div>
+                    <CalendarList :earnings="store.earnings" :economy="store.economy" :earnings-error="store.earningsError"
+                        :economy-error="store.economyError" :limit="3" />
+                </section>
+            </div>
 
             <section v-if="d.holdings.length" class="panel" aria-labelledby="holdings">
                 <div class="panel-head">
                     <h2 id="holdings">Holdings</h2>
                 </div>
                 <HoldingsTable :holdings="d.holdings" :waiting-for-ranges="d.pending.includes('ranges')" />
-            </section>
-
-            <section class="panel" aria-labelledby="watch">
-                <div class="panel-head">
-                    <h2 id="watch">Watch list</h2>
-                    <span class="dim">{{ d.watch.length }} of 20</span>
-                </div>
-                <WatchList :rows="d.watch" />
-            </section>
-
-            <section class="panel" aria-labelledby="earnings">
-                <div class="panel-head">
-                    <h2 id="earnings">Earnings coming up</h2>
-                    <span class="dim">Next 90 days</span>
-                </div>
-                <EarningsList v-if="store.earnings" :earnings="store.earnings" />
-                <p v-else-if="store.earningsError" class="dim mb-0">{{ store.earningsError }}</p>
-                <v-skeleton-loader v-else type="list-item-two-line, list-item-two-line" />
-            </section>
-
-            <section class="panel" aria-labelledby="economy">
-                <div class="panel-head">
-                    <h2 id="economy">The economy</h2>
-                    <span class="dim">From FRED</span>
-                </div>
-                <EconomyPanel :economy="store.economy" :error="store.economyError" />
-            </section>
-
-            <section v-if="hasHoldings || d.watch.length" class="panel" aria-labelledby="news">
-                <div class="panel-head">
-                    <h2 id="news">News</h2>
-                    <span class="dim">Last 3 days</span>
-                </div>
-                <InvestmentNews />
             </section>
 
             <section v-if="d.other.length" class="panel" aria-labelledby="other">
@@ -115,8 +96,9 @@ const store = useInvestmentsStore()
 const d = computed(() => store.data)
 const hasHoldings = computed(() => !!d.value && (d.value.holdings.length > 0 || d.value.other.length > 0))
 
-onMounted(() => store.start())
-onBeforeUnmount(() => store.stop())
+let session = 0
+onMounted(() => (session = store.start({ prices: true, earnings: true, economy: true })))
+onBeforeUnmount(() => store.stop(session))
 
 const sub = computed(() => {
     const data = d.value

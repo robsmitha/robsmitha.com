@@ -1,10 +1,10 @@
 <!-- One stock's or fund's page (docs/investments-plan.md, phase 4; two years of closes and dividends from
-     docs/investments-data-plan.md, Phase 5), at /investments/:symbol. Declared in
-     router/index.ts, not under pages/, so it isn't a child of /investments and gets the money layout once. -->
+     docs/investments-data-plan.md, Phase 5), at /markets/stocks/:symbol. Declared in
+     router/index.ts, not under pages/, so it isn't a child of /markets and gets the markets layout once. -->
 <template>
     <MoneyPage :title="title" :sub="sub" :error="store.error" :loading="!d && !store.notFound && (store.loading || !store.error)">
         <template #before>
-            <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/investments" aria-label="Back to Investments" />
+            <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/markets" aria-label="Back to Investments" />
         </template>
         <template v-if="d" #actions>
             <v-btn v-if="!d.position" :color="d.watching ? undefined : 'primary'" :variant="d.watching ? 'outlined' : 'flat'" class="text-none"
@@ -16,7 +16,7 @@
         <div v-if="store.notFound" class="card pa-6 text-center">
             <p class="text-body-1 text-high-emphasis mb-1">Finnhub doesn’t have {{ symbol.toUpperCase() }} as a US stock or fund</p>
             <p class="text-body-2 text-muted mb-4">Check the symbol, or search for it from your watch list.</p>
-            <v-btn color="primary" variant="flat" class="text-none" to="/investments">Back to Investments</v-btn>
+            <v-btn color="primary" variant="flat" class="text-none" to="/markets">Back to Investments</v-btn>
         </div>
 
         <template v-if="d">

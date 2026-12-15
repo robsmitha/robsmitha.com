@@ -300,8 +300,9 @@ const isMobile = computed(() => mobile.value)
 const adminLinks = [
   { title: 'Users', description: 'Access control and permissions', icon: 'mdi-account-group-outline', to: '/users', color: 'info' },
   { title: 'Products', description: 'Merchant catalog', icon: 'mdi-tag-multiple-outline', to: '/products', color: 'violet' },
-  // The money pages have their own drawer (layouts/money.vue)
+  // The money pages and Markets each have their own drawer (layouts/money.vue, layouts/markets.vue)
   { title: 'Money', description: 'Payday, budget, transactions and debt', icon: 'mdi-wallet-outline', to: '/payday', color: 'primary' },
+  { title: 'Markets', description: 'Investments, news and the economy', icon: 'mdi-chart-line', to: '/markets', color: 'success' },
 ]
 
 const savedBillsDescription = computed(() => {
