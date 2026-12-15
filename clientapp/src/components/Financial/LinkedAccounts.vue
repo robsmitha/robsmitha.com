@@ -1,7 +1,16 @@
 <template>
     <MoneyPage title="Accounts" :sub="sub" :error="store.error">
         <template #actions>
-            <v-btn color="primary" prepend-icon="mdi-plus" :loading="opening?.mode === 'add'" @click="open('add')">Link a bank</v-btn>
+            <v-btn
+                variant="outlined" color="primary" prepend-icon="mdi-chart-line"
+                :loading="opening?.mode === 'investments'" :disabled="!!opening && opening.mode !== 'investments'"
+                @click="open('investments')"
+            >Link investments</v-btn>
+            <v-btn
+                color="primary" prepend-icon="mdi-plus"
+                :loading="opening?.mode === 'add'" :disabled="!!opening && opening.mode !== 'add'"
+                @click="open('add')"
+            >Link a bank</v-btn>
         </template>
 
         <template v-if="store.connections === undefined">
@@ -11,10 +20,17 @@
         <div v-else-if="!store.connections.length" class="empty-state d-flex flex-column align-center py-12 px-4 text-center">
             <v-icon size="40" class="mb-3 text-subtle">mdi-bank-outline</v-icon>
             <p class="text-high-emphasis font-weight-bold mb-1">No linked banks yet</p>
-            <p class="text-body-2 text-subtle mb-5">Link a bank through Plaid to start tracking spending.</p>
-            <v-btn variant="outlined" color="primary" rounded="pill" class="text-none" prepend-icon="mdi-plus" :loading="opening?.mode === 'add'" @click="open('add')">
-                Link a bank
-            </v-btn>
+            <p class="text-body-2 text-subtle mb-5">Link a bank through Plaid to start tracking spending, or a brokerage to see what you hold.</p>
+            <div class="d-flex flex-wrap justify-center ga-2">
+                <v-btn
+                    variant="outlined" color="primary" rounded="pill" class="text-none" prepend-icon="mdi-plus"
+                    :loading="opening?.mode === 'add'" :disabled="!!opening && opening.mode !== 'add'" @click="open('add')"
+                >Link a bank</v-btn>
+                <v-btn
+                    variant="text" color="primary" rounded="pill" class="text-none" prepend-icon="mdi-chart-line"
+                    :loading="opening?.mode === 'investments'" :disabled="!!opening && opening.mode !== 'investments'" @click="open('investments')"
+                >Link investments</v-btn>
+            </div>
         </div>
 
         <template v-else>

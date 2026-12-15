@@ -1,5 +1,5 @@
 /**
- * Opens Plaid Link to add a bank, sign in to one again, or change which accounts it shares.
+ * Opens Plaid Link to add a bank or a brokerage, sign in to one again, or change which accounts it shares.
  *
  * - Plaid's script loads once per page and is never removed (re-adding it breaks Link).
  * - The link token is fetched on click, not on mount: tokens expire after 4 hours.
@@ -91,7 +91,8 @@ export function usePlaidLink (options: PlaidLinkOptions = {}) {
   async function succeeded (pending: PendingLink, publicToken: string, metadata: PlaidMetadata) {
     clearPending()
     close()
-    if (pending.mode === 'add') {
+    if (pending.mode === 'add' || pending.mode === 'investments') {
+      // Both are new connections; the server reads from Plaid which products it got, so it knows what to sync
       await store.exchange(
         publicToken,
         metadata.institution?.institution_id ?? null,
