@@ -21,7 +21,7 @@
                             <template v-if="!symbol">
                                 ·
                                 <template v-for="(s, i) in n.symbols" :key="s">
-                                    <router-link :to="`/investments/${s}`" class="sym-link">{{ s }}</router-link>{{ i < n.symbols.length - 1 ? ', ' : '' }}
+                                    <router-link :to="stockPath(s)" class="sym-link">{{ s }}</router-link>{{ i < n.symbols.length - 1 ? ', ' : '' }}
                                 </template>
                             </template>
                         </small>
@@ -63,6 +63,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { clockTime } from '@/composables/budgetFormat'
+import { stockPath } from '@/services/investments.service'
 import { useInvestmentNewsStore } from '@/store/investmentNews'
 
 const props = defineProps<{ symbol?: string }>()

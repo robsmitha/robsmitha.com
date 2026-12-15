@@ -60,7 +60,6 @@ const main = [
   { title: 'Transactions', icon: 'mdi-swap-horizontal', to: '/transactions' },
   { title: 'Debt', icon: 'mdi-trending-down', to: '/debt' },
   { title: 'Months', icon: 'mdi-chart-bar', to: '/months' },
-  { title: 'Investments', icon: 'mdi-chart-line', to: '/investments' },
 ]
 const more = [
   { title: 'Goals', icon: 'mdi-piggy-bank-outline', to: '/goals' },

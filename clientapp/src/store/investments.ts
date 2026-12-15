@@ -1,11 +1,14 @@
-// The Investments page: worth now and today's moves, refreshed while the market is open and the page is in view;
-// earnings dates and the economy beside them; and the watch list
+// The Markets pages: worth now and today's moves, refreshed while the market is open and the page is in view; the
+// watch list; and earnings dates and the economy. Each page asks only for the parts it shows (MarketParts).
 import { defineStore } from 'pinia'
 import investmentsService, { type Earnings, type Economy, type Investments, type SymbolSearch } from '@/services/investments.service'
 import { message } from '@/store/payday'
 
 /** Never ask more often than this, whatever the server says */
 const SHORTEST = 15
+
+/** What a page shows: prices (holdings, alerts and the watch list), earnings dates, and the economy */
+export type MarketParts = { prices?: boolean, earnings?: boolean, economy?: boolean }
 
 export const useInvestmentsStore = defineStore('investments', {
   state: () => ({
@@ -24,8 +27,12 @@ export const useInvestmentsStore = defineStore('investments', {
     watchError: null as string | null,
     timer: null as ReturnType<typeof setTimeout> | null,
     earningsTimer: null as ReturnType<typeof setTimeout> | null,
-    /** Set while the page is open; a refresh after it's left does nothing */
+    /** Set while a page is open; a refresh after it's left does nothing */
     watching: false,
+    /** The parts the open page shows; nothing else is asked for again while it's open */
+    parts: {} as MarketParts,
+    /** Which page's start is current: a page that's leaving stops only its own */
+    session: 0,
   }),
   actions: {
     async fetch () {
@@ -56,7 +63,7 @@ export const useInvestmentsStore = defineStore('investments', {
       }
       this.earningsError = null
       this.earnings = response.data
-      if (this.watching && this.earnings?.pending) {
+      if (this.watching && this.parts.earnings && this.earnings?.pending) {
         this.earningsTimer = setTimeout(() => this.fetchEarnings(), Math.max(SHORTEST, this.earnings.retryAfterSeconds ?? 60) * 1000)
       }
     },
@@ -76,7 +83,7 @@ export const useInvestmentsStore = defineStore('investments', {
       this.economyError = null
       this.economy = response.data
       const retry = this.economy?.retryAfterSeconds
-      if (this.watching && retry != null) {
+      if (this.watching && this.parts.economy && retry != null) {
         this.economyTimer = setTimeout(() => this.fetchEconomy(), Math.max(SHORTEST, retry) * 1000)
       }
     },
@@ -84,7 +91,7 @@ export const useInvestmentsStore = defineStore('investments', {
     /** Ask again for pending parts, or for fresh prices each minute while the market is open */
     schedule () {
       this.stopTimer()
-      if (!this.watching || document.visibilityState !== 'visible') return
+      if (!this.watching || !this.parts.prices || document.visibilityState !== 'visible') return
       const d = this.data
       const wait = d?.pending.length && d.retryAfterSeconds != null
         ? d.retryAfterSeconds
@@ -98,21 +105,37 @@ export const useInvestmentsStore = defineStore('investments', {
       this.timer = null
     },
 
-    /** The page opened: prices, earnings and the economy at once, none waiting for another */
-    start () {
+    /**
+     * A page opened: the parts it shows, at once, none waiting for another. Returns the page's session, for stop().
+     * Moving between Markets pages the new page can start before the old one stops, and the session keeps the old
+     * page's stop from ending the new page's refreshes.
+     */
+    start (parts: MarketParts) {
+      this.stopTimers()
       this.watching = true
+      this.parts = parts
+      document.removeEventListener('visibilitychange', this.onVisibility)
       document.addEventListener('visibilitychange', this.onVisibility)
-      return Promise.all([this.fetch(), this.fetchEarnings(), this.fetchEconomy()])
+      if (parts.prices) void this.fetch()
+      if (parts.earnings) void this.fetchEarnings()
+      if (parts.economy) void this.fetchEconomy()
+      return ++this.session
     },
 
-    stop () {
+    stop (session: number) {
+      if (session !== this.session) return
       this.watching = false
+      this.parts = {}
+      this.stopTimers()
+      document.removeEventListener('visibilitychange', this.onVisibility)
+    },
+
+    stopTimers () {
       this.stopTimer()
       if (this.earningsTimer) clearTimeout(this.earningsTimer)
       this.earningsTimer = null
       if (this.economyTimer) clearTimeout(this.economyTimer)
       this.economyTimer = null
-      document.removeEventListener('visibilitychange', this.onVisibility)
     },
 
     onVisibility () {
@@ -120,6 +143,7 @@ export const useInvestmentsStore = defineStore('investments', {
         this.stopTimer()
         return
       }
+      if (!this.parts.prices) return
       // Back in view: refresh now if the prices could have moved, otherwise just pick the schedule up again
       if (this.data?.refreshAfterSeconds != null || this.data?.pending.length) this.fetch()
       else this.schedule()
@@ -149,9 +173,10 @@ export const useInvestmentsStore = defineStore('investments', {
         return false
       }
       this.watchError = null
-      // Show it now; then the alerts and earnings dates that may include it, together
+      // Show it now; then the alerts and earnings dates that may include it, together. Earnings dates are asked for
+      // again only if they were loaded: a page that shows them loads them when it opens.
       if (this.data) this.data.watch = [...this.data.watch, response.data]
-      void Promise.all([this.fetch(), this.fetchEarnings()])
+      void Promise.all([this.fetch(), this.earnings ? this.fetchEarnings() : null])
       return true
     },
 
