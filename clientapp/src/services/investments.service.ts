@@ -131,12 +131,83 @@ export type SymbolResult = { symbol: string, name: string, kind: 'stock' | 'fund
 
 export type SymbolSearch = { results: SymbolResult[], retryAfterSeconds: number | null, providerDown: boolean }
 
+export type NewsChoice = 'all' | 'holdings' | 'watch'
+
+export type NewsItem = {
+  id: number
+  /** Plain text from Finnhub: shown as text, never as HTML */
+  headline: string
+  source: string
+  at: string
+  /** http or https only; the server drops anything else */
+  url: string
+  symbols: string[]
+  /** One of the hidden phrases is in its headline */
+  hidden: boolean
+}
+
+export type NewsFilter = { phrases: string[], usingDefaults: boolean, showHidden: boolean }
+
+export type News = {
+  /** Newest first, the hidden ones included */
+  items: NewsItem[]
+  filter: NewsFilter
+  hiddenCount: number
+  pending: boolean
+  retryAfterSeconds: number | null
+  providerDown: boolean
+}
+
+export type StockPart = 'quote' | 'returns' | 'profile' | 'eps' | 'ratings' | 'insiders' | 'earnings'
+export type InsiderKind = 'purchase' | 'sale' | 'award' | 'options-used' | 'tax-withheld' | 'gift' | 'other'
+export type Rating = { period: string, buy: number, hold: number, sell: number }
+
+export type Stock = {
+  symbol: string
+  name: string
+  exchange: string | null
+  industry: string | null
+  kind: 'stock' | 'fund'
+  market: MarketState
+  quote: { price: number, change: number | null, changePercent: number | null, low: number | null, high: number | null, at: string, source: PriceSource } | null
+  spyChangePercent: number | null
+  position: {
+    shares: number, worth: number, weightPercent: number, dayChange: number | null, costBasis: number | null,
+    gain: number | null, gainPercent: number | null, averageCost: number | null, priceSource: PriceSource, note: string | null,
+    accounts: HoldingAccount[]
+  } | null
+  watching: boolean
+  /** To the last close, beside the S&P 500's */
+  returns: { label: string, own: number | null, spy: number | null }[]
+  range52: Range52 | null
+  /** Split-adjusted, oldest first */
+  closes: { date: string, close: number }[]
+  gaps: { from: string, to: string }[]
+  splits: { date: string, factor: number }[]
+  /** Newest quarter first; null for a fund */
+  eps: { period: string, expected: number | null, actual: number | null, surprisePercent: number | null }[] | null
+  nextReport: { date: string, hour: UpcomingEarnings['hour'], epsExpected: number | null } | null
+  ratings: { now: Rating, before: Rating | null } | null
+  keyNumbers: { label: string, value: number | null, unit: 'dollars' | 'percent' | 'ratio' }[] | null
+  insiders: { name: string, kind: InsiderKind, shares: number, price: number | null, date: string }[] | null
+  insiderNet90Days: number | null
+  pending: StockPart[]
+  retryAfterSeconds: number | null
+  refreshAfterSeconds: number | null
+  providerDown: boolean
+}
+
 const investmentsService = {
   get: () => elysianClient.getData('/api/GetInvestments'),
   getEarnings: () => elysianClient.getData('/api/GetInvestmentEarnings'),
   search: (q: string) => elysianClient.getData(`/api/SearchInvestmentSymbols?q=${encodeURIComponent(q)}`),
   addWatch: (symbol: string) => elysianClient.postData('/api/AddWatchListItem', { symbol }),
   removeWatch: (symbol: string) => elysianClient.postData('/api/RemoveWatchListItem', { symbol }),
+  getNews: (q: { filter?: NewsChoice, symbol?: string }) =>
+    elysianClient.getData(`/api/GetInvestmentNews?${q.symbol ? `symbol=${encodeURIComponent(q.symbol)}` : `filter=${q.filter ?? 'all'}`}`),
+  /** Null phrases means the suggested ones */
+  saveNewsFilter: (phrases: string[] | null, showHidden: boolean) => elysianClient.postData('/api/SaveInvestmentNewsFilter', { phrases, showHidden }),
+  getStock: (symbol: string) => elysianClient.getData(`/api/GetInvestmentStock?symbol=${encodeURIComponent(symbol)}`),
 }
 
 export default investmentsService

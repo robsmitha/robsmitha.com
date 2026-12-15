@@ -4,7 +4,7 @@
         <ul v-if="earnings.upcoming.length" class="plain">
             <li v-for="e in earnings.upcoming" :key="e.symbol" class="ln">
                 <div>
-                    <span class="text-high-emphasis"><strong>{{ e.symbol }}</strong> {{ dayDate(e.date) }}</span>
+                    <span class="text-high-emphasis"><router-link :to="`/investments/${e.symbol}`" class="sym-link font-weight-bold">{{ e.symbol }}</router-link> {{ dayDate(e.date) }}</span>
                     <small>{{ [hourText(e.hour), e.epsExpected == null ? null : `${money(e.epsExpected)} a share expected`].filter(Boolean).join(' · ') || e.name }}</small>
                 </div>
                 <span class="tag text-medium-emphasis">{{ e.owned ? 'You hold it' : 'Watching' }}</span>

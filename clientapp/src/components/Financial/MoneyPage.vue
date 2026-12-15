@@ -199,6 +199,16 @@ defineProps<{
     box-shadow: inset 3px 0 rgb(var(--v-theme-error));
 }
 
+/* A symbol that opens its stock page */
+.money a.sym-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.money a.sym-link:hover {
+    text-decoration: underline;
+}
+
 .money .tag {
     display: inline-block;
     padding: 0 7px;

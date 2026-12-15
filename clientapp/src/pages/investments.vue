@@ -3,9 +3,9 @@ meta:
   layout: money
 </route>
 
-<!-- Investments (docs/investments-plan.md, phases 1 and 2): what the linked brokerages hold, priced live, and a
-     watch list. Shares and what was paid come from the brokerage through Plaid; prices, ranges and earnings dates
-     from the server's market data. -->
+<!-- Investments (docs/investments-plan.md, phases 1 to 4): what the linked brokerages hold, priced live, a watch
+     list and news; each symbol opens its own page (views/InvestmentStock.vue). Shares and what was paid come from
+     the brokerage through Plaid; prices, ranges, earnings dates and headlines from the server's market data. -->
 <template>
     <MoneyPage title="Investments" :sub="sub" :error="store.error" :loading="!d && (store.loading || !store.error)">
         <template v-if="d">
@@ -64,6 +64,14 @@ meta:
                 <EarningsList v-if="store.earnings" :earnings="store.earnings" />
                 <p v-else-if="store.earningsError" class="dim mb-0">{{ store.earningsError }}</p>
                 <v-skeleton-loader v-else type="list-item-two-line, list-item-two-line" />
+            </section>
+
+            <section v-if="hasHoldings || d.watch.length" class="panel" aria-labelledby="news">
+                <div class="panel-head">
+                    <h2 id="news">News</h2>
+                    <span class="dim">Last 3 days</span>
+                </div>
+                <InvestmentNews />
             </section>
 
             <section v-if="d.other.length" class="panel" aria-labelledby="other">

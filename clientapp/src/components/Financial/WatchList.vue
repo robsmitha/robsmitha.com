@@ -47,7 +47,7 @@
                 <tbody>
                     <tr v-for="w in rows" :key="w.symbol">
                         <td>
-                            <span class="d-block text-body-2 font-weight-bold text-high-emphasis">{{ w.symbol }}</span>
+                            <router-link :to="`/investments/${w.symbol}`" class="sym-link d-block text-body-2 font-weight-bold text-high-emphasis">{{ w.symbol }}</router-link>
                             <span class="d-block text-caption text-subtle text-truncate name">{{ w.name }}</span>
                             <span v-if="w.owned" class="d-block text-caption text-muted">You hold it too</span>
                             <span v-if="w.note" class="d-block text-caption text-muted">{{ w.note }}</span>

@@ -3,7 +3,7 @@
     <ul class="plain alerts">
         <li v-for="a in alerts" :key="a.symbol" class="ln">
             <span>
-                <strong class="text-high-emphasis">{{ a.symbol }}</strong> {{ sentence(a) }}
+                <router-link :to="`/investments/${a.symbol}`" class="sym-link font-weight-bold text-high-emphasis">{{ a.symbol }}</router-link> {{ sentence(a) }}
             </span>
             <span class="tag text-medium-emphasis">{{ a.owned ? 'You hold it' : 'Watching' }}</span>
         </li>

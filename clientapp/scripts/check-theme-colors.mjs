@@ -23,6 +23,7 @@ const checked = [
   'src/pages/goals.vue',
   'src/pages/plan.vue',
   'src/pages/investments.vue',
+  'src/views/InvestmentStock.vue',
   'src/layouts/money.vue',
   'src/composables/usePlaidLink.ts',
   'src/composables/budgetFormat.ts',

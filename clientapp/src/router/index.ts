@@ -28,6 +28,15 @@ const routes = [
     component: repo,
     props: true
   },
+  // A stock's page: declared here, not as pages/investments/[symbol].vue, so it isn't a child of /investments and
+  // gets the money layout once
+  {
+    path: '/investments/:symbol',
+    name: 'investment-stock',
+    component: () => import('@/views/InvestmentStock.vue'),
+    props: true,
+    meta: { layout: 'money' },
+  },
   // Pages that were replaced. Payday took over from the dashboard, and Debt from the payoff plan (docs/payday-plan.md)
   { path: '/dashboard', redirect: '/payday' },
   { path: '/spending', redirect: '/payday' },
