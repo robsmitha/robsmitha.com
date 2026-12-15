@@ -106,3 +106,27 @@ export function ordinal (n: number) {
   const tens = n % 100
   return n + (tens > 10 && tens < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 }
+
+/** A change with its sign: +$12.40, −$3.05, $0.00; a dash when it isn't known */
+export function signedMoney (amount: number | null | undefined) {
+  if (amount == null) return '—'
+  return amount > 0 ? `+${money(amount)}` : money(amount)
+}
+
+/** A percent change with its sign, to two places: +1.25%, −0.40% */
+export function signedPercent (percent: number | null | undefined) {
+  if (percent == null) return '—'
+  const text = `${Math.abs(percent).toFixed(2)}%`
+  return percent > 0 ? `+${text}` : percent < 0 ? `−${text}` : text
+}
+
+/** text-success for a rise, text-error for a fall, text-subtle for none or unknown */
+export function moveClass (amount: number | null | undefined) {
+  if (amount == null || amount === 0) return 'text-subtle'
+  return amount > 0 ? 'text-success' : 'text-error'
+}
+
+/** "3:59 PM" in the browser's time zone */
+export function clockTime (iso: string) {
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+}
