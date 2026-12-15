@@ -37,6 +37,7 @@ declare module 'vue' {
     DebtDialog: typeof import('./src/components/Financial/DebtDialog.vue')['default']
     Devicon: typeof import('./src/components/_helpers/Devicons/Devicon.vue')['default']
     EarningsList: typeof import('./src/components/Financial/EarningsList.vue')['default']
+    EconomyPanel: typeof import('./src/components/Financial/EconomyPanel.vue')['default']
     EpsTable: typeof import('./src/components/Financial/EpsTable.vue')['default']
     ErrorMessage: typeof import('./src/components/_helpers/ErrorMessage.vue')['default']
     Experience: typeof import('./src/components/Home/Experience.vue')['default']

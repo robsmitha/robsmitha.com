@@ -1,5 +1,6 @@
-<!-- The closes saved for a stock, split-adjusted: one line, broken where closes are missing, with today's price as a
-     hollow point while the market is open, and a dashed line at your average cost when it falls in view -->
+<!-- A stock's daily closes, split-adjusted, for the range the page passes in (up to two years): one line, broken where
+     closes are missing, with today's price as a hollow point while the market is open, and a dashed line at your
+     average cost when it falls in view -->
 <template>
     <div ref="box" class="chart" @pointermove="point" @pointerleave="at = null">
         <svg v-if="width" :width="width" :height="H" role="img" :aria-label="summary">
@@ -102,6 +103,10 @@ const grid = computed(() => {
     return [0, 1, 2, 3].map(i => lo + (hi - lo) * (i + 0.5) / 4).map(value => ({ value, label: `$${value >= 1000 ? Math.round(value).toLocaleString('en-US') : value.toFixed(value >= 100 ? 0 : 2)}` }))
 })
 
+/** Past about 7 months, days alone don't say which year: the axis shows months and years instead */
+const long = computed(() => end.value - start.value > 210)
+const lastYear = computed(() => (all.value.at(-1)?.date ?? '').slice(0, 4))
+
 const ticks = computed(() => {
     const span = end.value - start.value
     const count = Math.max(2, Math.min(6, Math.floor((width.value - L) / 90)))
@@ -109,7 +114,9 @@ const ticks = computed(() => {
     for (let i = 0; i < count; i++) {
         const k = Math.round(start.value + span * (i + 0.5) / count)
         const d = new Date(k * 86_400_000).toISOString().slice(0, 10)
-        out.push({ k, label: shortDate(d) })
+        const label = long.value ? `${shortDate(d).slice(0, 3)} ’${d.slice(2, 4)}` : shortDate(d)
+        // A few days' closes have fewer days than ticks: each label once
+        if (out.at(-1)?.label !== label) out.push({ k, label })
     }
     return out
 })
@@ -119,10 +126,24 @@ function point (e: PointerEvent) {
     at.value = start.value + (e.clientX - left - L) / (width.value - L - R) * (end.value - start.value)
 }
 
+/** The point nearest a day, by a binary search: two years is about 500 closes */
+function nearest (k: number) {
+    const list = all.value
+    let lo = 0
+    let hi = list.length - 1
+    while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1
+        if (list[mid].k <= k) lo = mid
+        else hi = mid
+    }
+    return Math.abs(list[hi].k - k) < Math.abs(list[lo].k - k) ? list[hi] : list[lo]
+}
+
 const tip = computed(() => {
     if (at.value === null || !all.value.length) return null
-    const p = all.value.reduce((best, c) => Math.abs(c.k - at.value!) < Math.abs(best.k - at.value!) ? c : best)
-    return { ...p, title: p === live.value ? 'Now' : `Close on ${shortDate(p.date)}` }
+    const p = nearest(at.value)
+    const date = p.date.slice(0, 4) === lastYear.value ? shortDate(p.date) : `${shortDate(p.date)}, ${p.date.slice(0, 4)}`
+    return { ...p, title: p === live.value ? 'Now' : `Close on ${date}` }
 })
 
 const summary = computed(() => {

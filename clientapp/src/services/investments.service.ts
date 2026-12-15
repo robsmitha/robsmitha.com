@@ -162,6 +162,23 @@ export type StockPart = 'quote' | 'returns' | 'profile' | 'eps' | 'ratings' | 'i
 export type InsiderKind = 'purchase' | 'sale' | 'award' | 'options-used' | 'tax-withheld' | 'gift' | 'other'
 export type Rating = { period: string, buy: number, hold: number, sell: number }
 
+/**
+ * Where the two years of closes from Massive stand. ready: loaded; loading: queued, readyInMinutes is the server's
+ * estimate; not-on-massive: Massive has no daily closes for it (mutual funds); not-tracked: neither held nor watched,
+ * so nothing is loaded; unavailable: Massive kept failing for it, so only the closes saved so far are shown
+ */
+export type HistoryState = 'ready' | 'loading' | 'not-on-massive' | 'not-tracked' | 'unavailable'
+
+/** frequency: payments a year (1, 2, 4, 12); null or 0 when Massive doesn't say */
+export type Dividend = {
+  exDate: string
+  payDate: string | null
+  amount: number
+  currency: string
+  frequency: number | null
+  special: boolean
+}
+
 export type Stock = {
   symbol: string
   name: string
@@ -180,10 +197,14 @@ export type Stock = {
   /** To the last close, beside the S&P 500's */
   returns: { label: string, own: number | null, spy: number | null }[]
   range52: Range52 | null
-  /** Split-adjusted, oldest first */
+  /** Split-adjusted, oldest first, up to two years */
   closes: { date: string, close: number }[]
   gaps: { from: string, to: string }[]
+  /** factor: old price ÷ new price, 10 for a 10-for-1 split, 0.1 for a 1-for-10 reverse split */
   splits: { date: string, factor: number }[]
+  history: { state: HistoryState, readyInMinutes: number | null }
+  lastDividend: Dividend | null
+  nextDividend: Dividend | null
   /** Newest quarter first; null for a fund */
   eps: { period: string, expected: number | null, actual: number | null, surprisePercent: number | null }[] | null
   nextReport: { date: string, hour: UpcomingEarnings['hour'], epsExpected: number | null } | null
@@ -197,6 +218,28 @@ export type Stock = {
   providerDown: boolean
 }
 
+export type EconomyReportKey = 'cpi' | 'jobs' | 'pce' | 'gdp' | 'fed'
+
+/** The economy panel's figures, all as FRED gave them (docs/investments-data-plan.md, Phase 6) */
+export type Economy = {
+  /** The Fed's target range. setOn: the day it last changed; setBefore: when no change was found, the oldest day looked at */
+  fedRate: { low: number, high: number, setOn: string | null, setBefore: string | null } | null
+  /** The 10-year Treasury yield on its newest business day, and on the same day a year before */
+  treasury10: { value: number, date: string, yearEarlier: number | null } | null
+  /** Prices against a year before. month: the first of the month it is for; core: without food and energy */
+  inflation: { value: number, month: string, releasedOn: string | null, core: number | null } | null
+  unemployment: { value: number, month: string, releasedOn: string | null } | null
+  /** Soonest first, dated ones first; date null when the next one isn't posted yet */
+  coming: { key: EconomyReportKey, name: string, date: string | null }[]
+  /** When the figures were fetched */
+  savedAt: string | null
+  /** FRED isn't answering; these are the saved figures */
+  stale: boolean
+  /** FRED isn't answering and nothing is saved */
+  providerDown: boolean
+  retryAfterSeconds: number | null
+}
+
 const investmentsService = {
   get: () => elysianClient.getData('/api/GetInvestments'),
   getEarnings: () => elysianClient.getData('/api/GetInvestmentEarnings'),
@@ -207,6 +250,7 @@ const investmentsService = {
     elysianClient.getData(`/api/GetInvestmentNews?${q.symbol ? `symbol=${encodeURIComponent(q.symbol)}` : `filter=${q.filter ?? 'all'}`}`),
   /** Null phrases means the suggested ones */
   saveNewsFilter: (phrases: string[] | null, showHidden: boolean) => elysianClient.postData('/api/SaveInvestmentNewsFilter', { phrases, showHidden }),
+  getEconomy: () => elysianClient.getData('/api/GetEconomy'),
   getStock: (symbol: string) => elysianClient.getData(`/api/GetInvestmentStock?symbol=${encodeURIComponent(symbol)}`),
 }
 

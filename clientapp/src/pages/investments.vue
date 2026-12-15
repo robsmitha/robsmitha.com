@@ -5,7 +5,8 @@ meta:
 
 <!-- Investments (docs/investments-plan.md, phases 1 to 4): what the linked brokerages hold, priced live, a watch
      list and news; each symbol opens its own page (views/InvestmentStock.vue). Shares and what was paid come from
-     the brokerage through Plaid; prices, ranges, earnings dates and headlines from the server's market data. -->
+     the brokerage through Plaid; prices, ranges, earnings dates and headlines from the server's market data. The
+     economy panel is docs/investments-data-plan.md, Phase 6, from FRED. -->
 <template>
     <MoneyPage title="Investments" :sub="sub" :error="store.error" :loading="!d && (store.loading || !store.error)">
         <template v-if="d">
@@ -64,6 +65,14 @@ meta:
                 <EarningsList v-if="store.earnings" :earnings="store.earnings" />
                 <p v-else-if="store.earningsError" class="dim mb-0">{{ store.earningsError }}</p>
                 <v-skeleton-loader v-else type="list-item-two-line, list-item-two-line" />
+            </section>
+
+            <section class="panel" aria-labelledby="economy">
+                <div class="panel-head">
+                    <h2 id="economy">The economy</h2>
+                    <span class="dim">From FRED</span>
+                </div>
+                <EconomyPanel :economy="store.economy" :error="store.economyError" />
             </section>
 
             <section v-if="hasHoldings || d.watch.length" class="panel" aria-labelledby="news">
