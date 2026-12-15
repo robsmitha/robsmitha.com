@@ -96,7 +96,18 @@ export type WatchRow = {
   note: string | null
 }
 
-export type AlertKind = 'new-low' | 'new-high' | 'reported' | 'near-high' | 'big-move'
+export type AlertKind = 'new-low' | 'new-high' | 'reported' | 'near-high' | 'big-move' | 'filing'
+
+/** An 8-K with something to say, from SEC EDGAR. items: most important first, each to follow the symbol ("AAPL had a director or officer leave or join") */
+export type Filing = {
+  filedOn: string
+  form: string
+  /** An 8-K/A: it corrects or adds to an earlier one */
+  amended: boolean
+  items: { code: string, text: string }[]
+  /** The filing on sec.gov */
+  url: string
+}
 
 export type Alert = {
   symbol: string
@@ -108,6 +119,8 @@ export type Alert = {
   epsActual: number | null
   epsExpected: number | null
   reportedOn: string | null
+  /** filing: what was filed */
+  filing?: Filing | null
 }
 
 export type UpcomingEarnings = {
@@ -158,7 +171,7 @@ export type News = {
   providerDown: boolean
 }
 
-export type StockPart = 'quote' | 'returns' | 'profile' | 'eps' | 'ratings' | 'insiders' | 'earnings'
+export type StockPart = 'quote' | 'returns' | 'profile' | 'eps' | 'ratings' | 'insiders' | 'earnings' | 'filings'
 export type InsiderKind = 'purchase' | 'sale' | 'award' | 'options-used' | 'tax-withheld' | 'gift' | 'other'
 export type Rating = { period: string, buy: number, hold: number, sell: number }
 
@@ -205,6 +218,8 @@ export type Stock = {
   history: { state: HistoryState, readyInMinutes: number | null }
   lastDividend: Dividend | null
   nextDividend: Dividend | null
+  /** 8-Ks of the last 90 days that say something, newest first; null for a fund */
+  filings: Filing[] | null
   /** Newest quarter first; null for a fund */
   eps: { period: string, expected: number | null, actual: number | null, surprisePercent: number | null }[] | null
   nextReport: { date: string, hour: UpcomingEarnings['hour'], epsExpected: number | null } | null
@@ -255,3 +270,6 @@ const investmentsService = {
 }
 
 export default investmentsService
+
+/** A filing link is shown only when it goes to the filing on sec.gov (the server builds it; this is the page's own check) */
+export const secLink = (url: string | null | undefined) => !!url && url.startsWith('https://www.sec.gov/Archives/edgar/data/')

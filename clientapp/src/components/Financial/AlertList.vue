@@ -4,6 +4,9 @@
         <li v-for="a in alerts" :key="a.symbol" class="ln">
             <span>
                 <router-link :to="`/investments/${a.symbol}`" class="sym-link font-weight-bold text-high-emphasis">{{ a.symbol }}</router-link> {{ sentence(a) }}
+                <template v-if="a.kind === 'filing' && a.filing">
+                    (<a v-if="secLink(a.filing.url)" :href="a.filing.url" target="_blank" rel="noopener noreferrer" class="text-medium-emphasis">SEC filing, {{ shortDate(a.filing.filedOn) }}</a><template v-else>SEC filing, {{ shortDate(a.filing.filedOn) }}</template>)
+                </template>
             </span>
             <span class="tag text-medium-emphasis">{{ a.owned ? 'You hold it' : 'Watching' }}</span>
         </li>
@@ -12,7 +15,7 @@
 
 <script setup lang="ts">
 import { money, shortDate } from '@/composables/budgetFormat'
-import type { Alert } from '@/services/investments.service'
+import { secLink, type Alert } from '@/services/investments.service'
 
 defineProps<{ alerts: Alert[] }>()
 
@@ -30,6 +33,11 @@ function sentence (a: Alert) {
             if (a.epsActual == null) return `reported earnings${when}`
             const expected = a.epsExpected == null ? '' : ` against ${money(a.epsExpected)} expected`
             return `reported earnings${when}: ${money(a.epsActual)} a share${expected}`
+        }
+        case 'filing': {
+            const items = a.filing?.items ?? []
+            if (!items.length) return 'filed with the SEC'
+            return items.length > 1 ? `${items[0].text}, and more` : items[0].text
         }
     }
 }

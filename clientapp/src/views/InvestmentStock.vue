@@ -151,8 +151,17 @@
                     <v-skeleton-loader v-if="waiting('insiders') && !d.insiders?.length" type="list-item-two-line, list-item-two-line" />
                     <InsiderList v-else-if="d.insiders" :trades="d.insiders" :net="d.insiderNet90Days" />
                 </section>
+
+                <section class="panel" aria-labelledby="filings">
+                    <div class="panel-head">
+                        <h2 id="filings">Filings with the SEC</h2>
+                        <span class="dim">Last 90 days</span>
+                    </div>
+                    <v-skeleton-loader v-if="waiting('filings') && !d.filings?.length" type="list-item-two-line, list-item-two-line" />
+                    <FilingList v-else-if="d.filings" :filings="d.filings" />
+                </section>
             </template>
-            <p v-else class="dim mb-0">A fund has no earnings, analysts’ ratings or insiders, so they aren’t shown.</p>
+            <p v-else class="dim mb-0">A fund has no earnings, analysts’ ratings, insiders or company filings, so they aren’t shown.</p>
 
             <!-- Under Key numbers when there are any; otherwise (a fund) on its own -->
             <section v-if="dividendLine && !(d.kind === 'stock' && d.keyNumbers)" class="panel" aria-labelledby="dividends">
