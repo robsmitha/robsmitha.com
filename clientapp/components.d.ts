@@ -44,6 +44,7 @@ declare module 'vue' {
     Features: typeof import('./src/components/Features.vue')['default']
     FileContent: typeof import('./src/components/_helpers/FileContent.vue')['default']
     FileContentDialog: typeof import('./src/components/Code/FileContentDialog.vue')['default']
+    FilingList: typeof import('./src/components/Financial/FilingList.vue')['default']
     FindProduct: typeof import('./src/components/Merchant/FindProduct.vue')['default']
     GoalDialog: typeof import('./src/components/Financial/GoalDialog.vue')['default']
     GoalMoneyDialog: typeof import('./src/components/Financial/GoalMoneyDialog.vue')['default']
