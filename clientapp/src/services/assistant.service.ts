@@ -4,7 +4,12 @@ import { localToday } from '@/services/budget.service'
 
 export type AssistantStatus = 'answered' | 'needs_clarification' | 'no_data' | 'out_of_scope' | 'fallback' | 'unavailable'
 
-export type AssistantHighlight = { label: string, value: string }
+/** provider and asOf: where a market figure came from and when (finnhub, massive, sec, fred, bank); set by the server */
+export type AssistantHighlight = { label: string, value: string, provider?: string | null, asOf?: string | null }
+/** An outside page an answer used: a filing on sec.gov, a page on an allowed site, or a headline's own link */
+export type AssistantSource = { label: string, url: string, site?: string | null }
+/** A notice a data provider's terms ask for, shown beside the answer that used its data */
+export type AssistantCredit = { kind: string, text: string, url?: string | null }
 export type AssistantLink = { label: string, to: string }
 
 /** Chart data comes from a tool result on the server, never from the model */
@@ -15,6 +20,10 @@ export type AssistantChart = {
   values: number[]
   lastIsPartial: boolean
   average: number | null
+  /** On a markets chart: the first line's name, and a second line (SPY) on the same dates */
+  series?: string | null
+  secondSeries?: string | null
+  secondValues?: (number | null)[] | null
 }
 
 export type AssistantUsage = {
@@ -76,6 +85,8 @@ export type AssistantReply = {
   action: AssistantAction | null
   /** The kept conversation this went to; null when history is off */
   conversationId?: string | null
+  sources?: AssistantSource[] | null
+  credits?: AssistantCredit[] | null
 }
 
 export type AssistantTurn = { role: 'user' | 'assistant', text: string }
@@ -86,6 +97,9 @@ export type AssistantAsk = {
   page: string | null
   pageMonth: string | null
   conversationId?: string | null
+  /** On a stock's page, its symbol; on a member's page, their Bioguide id */
+  symbol?: string | null
+  bioguide?: string | null
 }
 
 export default {

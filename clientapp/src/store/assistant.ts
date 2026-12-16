@@ -192,13 +192,14 @@ export const useAssistantStore = defineStore('assistant', {
       return turns.slice(-HistoryExchanges * 2)
     },
 
-    async ask (question: string, page: string | null, pageMonth: string | null) {
+    /** about: on a stock's or a member's page, which one */
+    async ask (question: string, page: string | null, pageMonth: string | null, about: { symbol?: string | null, bioguide?: string | null } = {}) {
       const text = question.trim()
       if (!text || this.sending) return
       const history = this.history()
       this.messages.push({ id: nextId++, role: 'user', text })
       this.sending = true
-      const response = await assistantService.ask({ question: text, history, page, pageMonth, conversationId: this.conversationId })
+      const response = await assistantService.ask({ question: text, history, page, pageMonth, conversationId: this.conversationId, symbol: about.symbol ?? null, bioguide: about.bioguide ?? null })
       this.sending = false
 
       if (response.success && typeof response.data?.answer === 'string') {
