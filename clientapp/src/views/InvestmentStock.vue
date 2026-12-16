@@ -7,6 +7,10 @@
             <v-btn icon="mdi-arrow-left" variant="text" size="small" to="/markets" aria-label="Back to Investments" />
         </template>
         <template v-if="d" #actions>
+            <!-- Opens the drawer, which knows this stock from the page it's on -->
+            <v-btn v-if="assistant.available" variant="outlined" class="text-none" prepend-icon="mdi-star-four-points-outline" @click="assistant.toggle(true)">
+                Ask about {{ d.symbol }}
+            </v-btn>
             <v-btn v-if="!d.position" :color="d.watching ? undefined : 'primary'" :variant="d.watching ? 'outlined' : 'flat'" class="text-none"
                 :prepend-icon="d.watching ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" :loading="store.busy" @click="store.toggleWatch">
                 {{ d.watching ? 'Stop watching' : 'Watch' }}
@@ -187,9 +191,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { clockTime, dayDate, money, moveClass, shortDate, signedMoney, signedPercent } from '@/composables/budgetFormat'
 import type { StockPart } from '@/services/investments.service'
 import { useInvestmentStockStore } from '@/store/investmentStock'
+import { useAssistantStore } from '@/store/assistant'
 
 const props = defineProps<{ symbol: string }>()
 const store = useInvestmentStockStore()
+const assistant = useAssistantStore()
 const d = computed(() => store.data)
 const p = computed(() => d.value?.position ?? null)
 

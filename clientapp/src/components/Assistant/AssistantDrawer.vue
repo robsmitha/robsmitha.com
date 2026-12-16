@@ -50,11 +50,19 @@
                 </section>
 
                 <template v-else-if="!store.messages.length">
-                    <h3 class="text-h6 font-weight-bold text-high-emphasis mb-1">Ask about your money</h3>
-                    <p class="text-body-2 text-muted mb-6">
-                        Plain questions about your spending, budget, bills, goals and debt. Answers come from your linked accounts, with links to the transactions behind them.
-                    </p>
-                    <section v-for="g in suggestions" :key="g.title" class="mb-5">
+                    <template v-if="onMarkets">
+                        <h3 class="text-h6 font-weight-bold text-high-emphasis mb-1">Ask about your investments</h3>
+                        <p class="text-body-2 text-muted mb-6">
+                            How your holdings and the stocks you watch have moved, what they've filed and when they report, and the economy's numbers. Every figure says where it's from and when. Facts only: it won't tell you what to buy or sell.
+                        </p>
+                    </template>
+                    <template v-else>
+                        <h3 class="text-h6 font-weight-bold text-high-emphasis mb-1">Ask about your money</h3>
+                        <p class="text-body-2 text-muted mb-6">
+                            Plain questions about your spending, budget, bills, goals and debt. Answers come from your linked accounts, with links to the transactions behind them.
+                        </p>
+                    </template>
+                    <section v-for="g in shownSuggestions" :key="g.title" class="mb-5">
                         <h4 class="group-label mb-2">{{ g.title }}</h4>
                         <div class="d-flex flex-column ga-2">
                             <button v-for="q in g.questions" :key="q" type="button" class="suggestion text-body-2" :disabled="store.outOfQuestions" @click="send(q)">{{ q }}</button>
@@ -84,9 +92,9 @@
                     <div v-if="store.sending" role="status" class="working pa-4">
                         <div class="d-flex align-center ga-3 text-body-2 text-high-emphasis">
                             <span class="dots" aria-hidden="true"><span /><span /><span /></span>
-                            Looking through your accounts
+                            {{ onMarkets ? 'Looking up the figures' : 'Looking through your accounts' }}
                         </div>
-                        <p class="text-caption text-subtle mt-1 mb-0">Usually 5 to 15 seconds</p>
+                        <p class="text-caption text-subtle mt-1 mb-0">{{ onMarkets ? 'Usually 10 to 40 seconds' : 'Usually 5 to 15 seconds' }}</p>
                     </div>
                 </div>
             </div>
@@ -100,7 +108,7 @@
                     variant="outlined" density="comfortable" color="primary" hide-details
                     class="field"
                     aria-label="Ask about your money"
-                    :placeholder="store.outOfQuestions ? 'Back after midnight' : store.messages.length ? 'Ask a follow-up' : 'Ask about your spending, budget or goals'"
+                    :placeholder="store.outOfQuestions ? 'Back after midnight' : store.messages.length ? 'Ask a follow-up' : onMarkets ? 'Ask about your investments or a stock' : 'Ask about your spending, budget or goals'"
                     :disabled="store.outOfQuestions"
                     @keydown.enter.exact.prevent="send(draft)"
                 >
@@ -125,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useAssistantStore } from '@/store/assistant'
@@ -168,24 +176,72 @@ const suggestions = [
     { title: 'Bills, goals and debt', questions: ['Did any of my subscriptions go up?', 'Am I on track for my goals?', 'When will my debt be paid off?', 'What if I paid $50 more a month on it?'] },
 ]
 
+/** The path's parts after /markets: ['stocks', 'ACME'], ['congress', 'members', 'A000001'], ['news'] */
+const marketPath = computed(() => route.path.split('/').filter(Boolean).slice(1).map(p => { try { return decodeURIComponent(p) } catch { return '' } }))
+
+/** On Markets: the stock whose page is open, or none */
+const stockSymbol = computed(() => {
+    const [kind, s] = marketPath.value
+    return onMarkets.value && kind === 'stocks' && s && /^[A-Za-z0-9.-]{1,12}$/.test(s) ? s.toUpperCase() : null
+})
+
+/** On Congress pages: questions about members' trades. A member's page tells the assistant which member. */
+const congressSuggestions = computed(() => {
+    const [first, second] = marketPath.value
+    if (!onMarkets.value || first !== 'congress') return []
+    return second === 'members'
+        ? [{ title: 'This member', questions: ['What has this member traded lately?', 'Did this member trade anything I hold?', 'What committees is this member on?'] }]
+        : [{ title: 'Congress trades', questions: ['Which members of Congress traded stocks I own?', 'How many trades did each party report this quarter?', 'How long do members take to disclose their trades?', 'Did members on Armed Services trade defense stocks?'] }]
+})
+
+const marketSuggestions = computed(() => [
+    ...congressSuggestions.value,
+    ...(stockSymbol.value
+        ? [{ title: stockSymbol.value, questions: [`How has ${stockSymbol.value} done this year against SPY?`, `When does ${stockSymbol.value} report next?`, `What has ${stockSymbol.value} filed lately?`, `What do analysts say about ${stockSymbol.value}?`] }]
+        : []),
+    { title: 'Your investments', questions: ['How did my portfolio do this month?', 'How concentrated am I, by industry?', 'What’s new in my stocks this week?'] },
+    { title: 'Markets', questions: ['What’s the Fed’s rate, and when’s the next inflation report?', 'How has SPY done this year?'] },
+    { title: 'Your money', questions: ['What do I pay this payday?'] },
+])
+
+const shownSuggestions = computed(() => onMarkets.value ? marketSuggestions.value : suggestions)
+
 // Whether the person can use it (signed in, with budget access, and switched on)
 watch(() => auth.signedIn, signedIn => { if (signedIn) store.fetchUsage() }, { immediate: true })
 
 /** Pages that tell the assistant what you were looking at */
 const Pages = ['payday', 'budget', 'transactions', 'debt', 'months', 'goals', 'plan']
+/** Markets' pages, by their path after /markets, as the assistant knows them */
+const MarketPages: Record<string, string> = { '': 'markets', watch: 'markets-watch', news: 'markets-news', calendar: 'markets-calendar', congress: 'markets-congress' }
 
-function pageContext () {
+const onMarkets = computed(() => route.path.split('/')[1] === 'markets')
+
+function pageContext (): { page: string | null, month: string | null, symbol?: string | null, bioguide?: string | null } {
+    if (onMarkets.value) {
+        const [first, second, id] = marketPath.value
+        if (first === 'stocks') return { page: 'markets-stock', month: null, symbol: stockSymbol.value }
+        if (first === 'congress' && second === 'members') return { page: 'markets-member', month: null, bioguide: id && /^[A-Z]\d{6}$/.test(id) ? id : null }
+        return { page: MarketPages[first ?? ''] ?? 'markets', month: null }
+    }
     const page = route.path.split('/')[1] ?? ''
     const month = typeof route.query.month === 'string' && /^\d{4}-\d{2}$/.test(route.query.month) ? route.query.month : null
     return Pages.includes(page) ? { page, month } : { page: null, month: null }
 }
 
+/** A question a page asked for: sent with this page's context, or left in the box while another is on its way */
+watch(() => store.pending, question => {
+    if (!question) return
+    store.pending = null
+    if (store.sending || store.outOfQuestions) draft.value = question
+    else send(question)
+})
+
 async function send (question: string) {
     const text = question.trim()
     if (!text || store.sending || store.outOfQuestions) return
     draft.value = ''
-    const { page, month } = pageContext()
-    await store.ask(text, page, month)
+    const { page, month, symbol, bioguide } = pageContext()
+    await store.ask(text, page, month, { symbol, bioguide })
 }
 
 /** Links close the drawer on a phone, where it covers the page */

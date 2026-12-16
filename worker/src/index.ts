@@ -6,9 +6,10 @@ const site = createSiteWorker({ tenant: TENANT })
 
 type Env = Parameters<typeof site.fetch>[1]
 
-// A plan request runs several model calls and may take up to 85 seconds on the backend
-// (Elysian's Planner__TotalSeconds), longer than the 60 seconds other calls get. docs/agent-first-plan.md §4.
-const SLOW_API = new Set(['/api/AskPlanner'])
+// A plan request, or a question about markets, runs several model calls and may take up to 85 seconds on the
+// backend (Elysian's Planner__TotalSeconds and Assistant__TotalSeconds), longer than the 60 seconds other calls
+// get. docs/agent-first-plan.md §4, docs/markets-assistant-review.md (Phase 1).
+const SLOW_API = new Set(['/api/AskPlanner', '/api/AskAssistant'])
 const SLOW_API_TIMEOUT_MS = 95_000
 
 // Files that exist are answered by static assets and never reach this code. What does: /api/*, and any path
