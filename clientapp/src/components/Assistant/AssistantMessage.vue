@@ -77,6 +77,7 @@ import { computed } from 'vue'
 import type { AssistantHighlight, AssistantReply } from '@/services/assistant.service'
 import { useAssistantStore } from '@/store/assistant'
 import { monthLabel, shortDate } from '@/composables/budgetFormat'
+import { localToday } from '@/services/budget.service'
 
 const props = defineProps<{ reply: AssistantReply, last: boolean, disabled: boolean }>()
 defineEmits<{ ask: [question: string], navigate: [] }>()
@@ -89,12 +90,17 @@ const Providers: Record<string, string> = { finnhub: 'Finnhub', massive: 'Massiv
 const bargo = computed(() => props.reply.credits?.find(c => c.kind === 'bargo') ?? null)
 const otherCredits = computed(() => (props.reply.credits ?? []).filter(c => c.kind !== 'bargo'))
 
+/** "Dec 14" this year; "Dec 31, 2025" for a company's figures or a trade from another year */
+function day (iso: string): string {
+    return iso.slice(0, 4) === localToday().slice(0, 4) ? shortDate(iso) : `${shortDate(iso)}, ${iso.slice(0, 4)}`
+}
+
 /** The server's dates as people say them: "2026-12-14 4:00 PM ET" → "Dec 14, 4:00 PM ET", a range → "Mar 3 – Dec 14", "2026-11" → "November 2026" */
 function when (asOf: string): string {
     const range = asOf.split('..')
     if (range.length === 2) return `${when(range[0])} – ${when(range[1])}`
     const m = /^(\d{4}-\d{2}-\d{2})(?: (.+))?$/.exec(asOf)
-    if (m) return m[2] ? `${shortDate(m[1])}, ${m[2]}` : shortDate(m[1])
+    if (m) return m[2] ? `${day(m[1])}, ${m[2]}` : day(m[1])
     return /^\d{4}-\d{2}$/.test(asOf) ? monthLabel(asOf) : asOf
 }
 
