@@ -38,6 +38,8 @@ type State = {
   conversationId: string | null
   /** Kept conversations, newest first, once they've been asked for */
   conversations: ConversationSummary[] | null
+  /** A question a page asked for ("Ask about this"): the drawer sends it with the page it's on */
+  pending: string | null
 }
 
 /** Earlier exchanges sent with each question: enough for "and last month?", small enough to stay cheap */
@@ -60,6 +62,7 @@ export const useAssistantStore = defineStore('assistant', {
     snack: null,
     conversationId: null,
     conversations: null,
+    pending: null,
   }),
   getters: {
     remaining: (state) => state.usage?.remainingToday ?? null,
@@ -79,6 +82,12 @@ export const useAssistantStore = defineStore('assistant', {
 
     toggle (open?: boolean) {
       this.open = open ?? !this.open
+    },
+
+    /** Opens the drawer with a question from the page, sent as if typed there */
+    askAbout (question: string) {
+      this.pending = question
+      this.open = true
     },
 
     newConversation () {

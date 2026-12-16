@@ -9,6 +9,12 @@
         <template #sub>
             <template v-if="d">{{ termLine }}. </template>Data via <a href="https://www.bargo.ai" target="_blank" rel="noopener noreferrer">Bargo</a>.
         </template>
+        <template v-if="d" #actions>
+            <!-- Opens the drawer, which knows this member from the page it's on -->
+            <v-btn v-if="assistant.available" variant="outlined" class="text-none" prepend-icon="mdi-star-four-points-outline" @click="assistant.toggle(true)">
+                Ask about {{ d.name }}
+            </v-btn>
+        </template>
 
         <div v-if="notFound" class="panel">
             <p>There’s no member of Congress with that id in the record here.</p>
@@ -108,9 +114,11 @@ import { computed, ref, watch } from 'vue'
 import { dayDate } from '@/composables/budgetFormat'
 import service, { type CongressMember, fullDate, seat, tradeType, voteLink } from '@/services/congressTrades.service'
 import { stockPath } from '@/services/investments.service'
+import { useAssistantStore } from '@/store/assistant'
 
 const props = defineProps<{ bioguideId: string }>()
 
+const assistant = useAssistantStore()
 const d = ref<CongressMember | null>(null)
 const error = ref<string | null>(null)
 const notFound = ref(false)

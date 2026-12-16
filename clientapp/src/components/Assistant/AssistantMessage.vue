@@ -1,5 +1,8 @@
 <template>
     <div class="d-flex flex-column ga-3">
+        <!-- Bargo's terms: "Data via Bargo", clickable, seen first and beside the trades it credits -->
+        <a v-if="bargo?.url" :href="bargo.url" target="_blank" rel="noopener noreferrer" class="credit text-caption text-subtle align-self-start">{{ bargo.text }}</a>
+
         <!-- Text only: **bold** is the one formatting allowed, and nothing is rendered as HTML -->
         <p class="text-body-2 answer mb-0">
             <template v-for="(part, i) in parts" :key="i"><strong v-if="part.bold">{{ part.text }}</strong><template v-else>{{ part.text }}</template></template>
@@ -49,7 +52,7 @@
         </section>
 
         <!-- The notices the data's providers ask for -->
-        <p v-for="c in reply.credits ?? []" :key="c.kind" class="text-caption text-subtle mb-0">
+        <p v-for="c in otherCredits" :key="c.kind" class="text-caption text-subtle mb-0">
             <a v-if="c.url" :href="c.url" target="_blank" rel="noopener noreferrer" class="credit">{{ c.text }}</a>
             <template v-else>{{ c.text }}</template>
         </p>
@@ -81,7 +84,10 @@ const store = useAssistantStore()
 
 const parts = computed(() => props.reply.answer.split(/\*\*(.+?)\*\*/g).map((text, i) => ({ text, bold: i % 2 === 1 })).filter(p => p.text))
 
-const Providers: Record<string, string> = { finnhub: 'Finnhub', massive: 'Massive', sec: 'SEC', fred: 'FRED', bank: 'Your bank' }
+const Providers: Record<string, string> = { finnhub: 'Finnhub', massive: 'Massive', sec: 'SEC', fred: 'FRED', bank: 'Your bank', bargo: 'Bargo', lda: 'LDA.gov' }
+
+const bargo = computed(() => props.reply.credits?.find(c => c.kind === 'bargo') ?? null)
+const otherCredits = computed(() => (props.reply.credits ?? []).filter(c => c.kind !== 'bargo'))
 
 /** The server's dates as people say them: "2026-12-14 4:00 PM ET" → "Dec 14, 4:00 PM ET", a range → "Mar 3 – Dec 14", "2026-11" → "November 2026" */
 function when (asOf: string): string {

@@ -185,7 +185,17 @@ const stockSymbol = computed(() => {
     return onMarkets.value && kind === 'stocks' && s && /^[A-Za-z0-9.-]{1,12}$/.test(s) ? s.toUpperCase() : null
 })
 
+/** On Congress pages: questions about members' trades. A member's page tells the assistant which member. */
+const congressSuggestions = computed(() => {
+    const [first, second] = marketPath.value
+    if (!onMarkets.value || first !== 'congress') return []
+    return second === 'members'
+        ? [{ title: 'This member', questions: ['What has this member traded lately?', 'Did this member trade anything I hold?', 'What committees is this member on?'] }]
+        : [{ title: 'Congress trades', questions: ['Which members of Congress traded stocks I own?', 'How many trades did each party report this quarter?', 'How long do members take to disclose their trades?', 'Did members on Armed Services trade defense stocks?'] }]
+})
+
 const marketSuggestions = computed(() => [
+    ...congressSuggestions.value,
     ...(stockSymbol.value
         ? [{ title: stockSymbol.value, questions: [`How has ${stockSymbol.value} done this year against SPY?`, `When does ${stockSymbol.value} report next?`, `What has ${stockSymbol.value} filed lately?`, `What do analysts say about ${stockSymbol.value}?`] }]
         : []),
@@ -217,6 +227,14 @@ function pageContext (): { page: string | null, month: string | null, symbol?: s
     const month = typeof route.query.month === 'string' && /^\d{4}-\d{2}$/.test(route.query.month) ? route.query.month : null
     return Pages.includes(page) ? { page, month } : { page: null, month: null }
 }
+
+/** A question a page asked for: sent with this page's context, or left in the box while another is on its way */
+watch(() => store.pending, question => {
+    if (!question) return
+    store.pending = null
+    if (store.sending || store.outOfQuestions) draft.value = question
+    else send(question)
+})
 
 async function send (question: string) {
     const text = question.trim()
