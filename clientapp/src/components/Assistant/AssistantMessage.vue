@@ -18,6 +18,14 @@
             </div>
         </div>
 
+        <!-- Words quoted from web pages, checked on the server against what the page said; text only, with the page and its date -->
+        <figure v-for="q in reply.quotes ?? []" :key="q.url + q.text" class="quote ma-0 pl-3">
+            <blockquote class="text-body-2 mb-1">“{{ q.text }}”</blockquote>
+            <figcaption class="font-mono text-caption text-subtle">
+                <a v-if="isHttps(q.url)" :href="q.url" target="_blank" rel="noopener noreferrer" class="credit">{{ q.site }}</a><template v-else>{{ q.site }}</template><template v-if="q.date"> · {{ when(q.date) }}</template>
+            </figcaption>
+        </figure>
+
         <AssistantChart v-if="reply.chart" :chart="reply.chart" />
 
         <AssistantActionCard
@@ -47,6 +55,19 @@
                         {{ s.label }}<v-icon size="12">mdi-open-in-new</v-icon>
                     </a>
                     <span class="font-mono text-caption text-subtle ml-1">{{ s.site ?? siteOf(s.url) }}</span>
+                </li>
+            </ul>
+        </section>
+
+        <!-- Every page the web search returned for this answer, with its site and date: the answer was written after reading them -->
+        <section v-if="webPages.length" aria-label="From the web">
+            <h4 class="font-mono text-caption text-subtle mb-1">From the web</h4>
+            <ul class="sources d-flex flex-column ga-1">
+                <li v-for="w in webPages" :key="w.url" class="text-body-2">
+                    <a :href="w.url" target="_blank" rel="noopener noreferrer" class="link d-inline-flex align-center ga-1">
+                        {{ w.title }}<v-icon size="12">mdi-open-in-new</v-icon>
+                    </a>
+                    <span class="font-mono text-caption text-subtle ml-1">{{ [w.site, w.date ? when(w.date) : null].filter(Boolean).join(' · ') }}</span>
                 </li>
             </ul>
         </section>
@@ -106,6 +127,13 @@ function when (asOf: string): string {
 
 const sourceLine = (h: AssistantHighlight) => [h.provider ? (Providers[h.provider] ?? h.provider) : null, h.asOf ? when(h.asOf) : null].filter(Boolean).join(' · ')
 
+/** The server sends only https pages; anything else isn't made a link */
+function isHttps (url: string) {
+    return /^https:\/\//i.test(url)
+}
+
+const webPages = computed(() => (props.reply.web ?? []).filter(w => isHttps(w.url)))
+
 function siteOf (url: string) {
     try {
         return new URL(url).hostname.replace(/^www\./, '')
@@ -159,6 +187,14 @@ function siteOf (url: string) {
 .source-line {
     line-height: 1.35;
     overflow-wrap: anywhere;
+}
+
+.quote {
+    border-left: 2px solid rgb(var(--v-theme-border));
+}
+
+.quote blockquote {
+    line-height: 1.5;
 }
 
 .sources {
