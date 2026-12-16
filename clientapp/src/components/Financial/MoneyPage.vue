@@ -11,7 +11,7 @@
                         <h1 class="font-display">{{ title }}</h1>
                         <slot name="after" />
                     </div>
-                    <p v-if="sub" class="dim">{{ sub }}</p>
+                    <p v-if="sub || $slots.sub" class="dim"><slot name="sub">{{ sub }}</slot></p>
                 </div>
                 <div v-if="$slots.actions" class="d-flex flex-wrap align-center ga-2"><slot name="actions" /></div>
             </header>
