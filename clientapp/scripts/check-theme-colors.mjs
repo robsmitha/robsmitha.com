@@ -27,6 +27,8 @@ const checked = [
   'src/views/MarketsNews.vue',
   'src/views/MarketsCalendar.vue',
   'src/views/InvestmentStock.vue',
+  'src/views/MarketsCongress.vue',
+  'src/views/CongressMember.vue',
   'src/layouts/money.vue',
   'src/layouts/markets.vue',
   'src/composables/usePlaidLink.ts',

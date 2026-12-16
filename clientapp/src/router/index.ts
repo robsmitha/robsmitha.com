@@ -50,6 +50,19 @@ const routes = [
     meta: { layout: 'markets' },
   },
   {
+    path: '/markets/congress',
+    name: 'markets-congress',
+    component: () => import('@/views/MarketsCongress.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/congress/members/:bioguideId',
+    name: 'congress-member',
+    component: () => import('@/views/CongressMember.vue'),
+    props: true,
+    meta: { layout: 'markets' },
+  },
+  {
     path: '/markets/stocks/:symbol',
     name: 'investment-stock',
     component: () => import('@/views/InvestmentStock.vue'),
