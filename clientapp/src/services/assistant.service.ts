@@ -8,7 +8,10 @@ export type AssistantStatus = 'answered' | 'needs_clarification' | 'no_data' | '
 export type AssistantHighlight = { label: string, value: string, provider?: string | null, asOf?: string | null }
 /** An outside page an answer used: a filing on sec.gov, a page on an allowed site, or a headline's own link */
 export type AssistantSource = { label: string, url: string, site?: string | null }
-/** Words quoted from a web page, checked word for word against what the search cited; site, title, link and date are the server's */
+/**
+ * Words quoted from a web page or a company's filing, checked word for word against the passage the server gave the model.
+ * site is the page's site, or the filing ("ACME's 10-Q"); site, title, link and date are the server's
+ */
 export type AssistantQuote = { text: string, site: string, title: string, url: string, date?: string | null }
 /** A page a web search returned, listed under the answer ("From the web") */
 export type AssistantWebPage = { title: string, url: string, site: string, date?: string | null }
@@ -91,7 +94,7 @@ export type AssistantReply = {
   conversationId?: string | null
   sources?: AssistantSource[] | null
   credits?: AssistantCredit[] | null
-  /** Quotes from web pages, under the answer with their site and date */
+  /** Quotes from web pages and filings, under the answer with where they're from and their date */
   quotes?: AssistantQuote[] | null
   /** Every page the web search returned for this answer; null when the web wasn't searched */
   web?: AssistantWebPage[] | null

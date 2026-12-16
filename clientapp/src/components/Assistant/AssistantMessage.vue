@@ -18,7 +18,7 @@
             </div>
         </div>
 
-        <!-- Words quoted from web pages, checked on the server against what the page said; text only, with the page and its date -->
+        <!-- Words quoted from a web page or a company's filing, checked on the server against what it said; text only, with where it's from and its date -->
         <figure v-for="q in reply.quotes ?? []" :key="q.url + q.text" class="quote ma-0 pl-3">
             <blockquote class="text-body-2 mb-1">“{{ q.text }}”</blockquote>
             <figcaption class="font-mono text-caption text-subtle">
