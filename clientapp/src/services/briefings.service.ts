@@ -6,11 +6,13 @@ import elysianClient from '@/api/elysianClient'
 export const SECTIONS = [
   { value: 'filings', title: 'Filings', hint: 'Serious and notable 8-Ks' },
   { value: 'earnings', title: 'Earnings', hint: 'The result against the estimate, and the day before' },
-  { value: 'moves', title: 'Price moves', hint: 'Big moves close to close, and 52-week highs and lows' },
-  { value: 'insiders', title: 'Insiders', hint: 'Purchases on the open market' },
-  { value: 'dividends', title: 'Dividends', hint: 'A change, a special one, and ex-dividend tomorrow' },
-  { value: 'economy', title: 'Economy', hint: 'CPI, jobs and the Fed, the day before and after' },
+  { value: 'moves', title: 'Price moves', hint: 'Big moves close to close, beside the sector fund’s, and 52-week highs and lows' },
+  { value: 'insiders', title: 'Insider purchases', hint: 'Purchases on the open market, with the buyer’s role' },
+  { value: 'insider-sales', title: 'Insider sales', hint: 'Large sales on the open market in stocks you hold, when the filing doesn’t mark them as pre-planned' },
+  { value: 'dividends', title: 'Dividends and splits', hint: 'A change, a special one, ex-dividend tomorrow, and a split coming' },
+  { value: 'economy', title: 'Economy', hint: 'CPI, PCE, jobs, GDP and the Fed, the day before and after' },
   { value: 'congress', title: 'Congress', hint: 'Newly disclosed trades in your stocks, as a count' },
+  { value: 'lobbying', title: 'Lobbying votes', hint: 'In the week’s first briefing: a vote on a bill named in the lobbying report of a company you hold' },
   { value: 'limits', title: 'Portfolio limits', hint: 'One stock over your limit' },
   { value: 'headlines', title: 'Headlines', hint: 'On the page, beside the stock they’re about' },
 ] as const
