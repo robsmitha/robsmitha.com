@@ -32,7 +32,7 @@
             <div v-else class="unchecked text-body-2">
                 <em>Not checked<template v-if="row.trade.related.reason">: {{ row.trade.related.reason }}</template>.</em>
                 <template v-if="waiting">
-                    {{ ' ' }}{{ waiting === 'who' ? 'It waits on you to say which member this name is.' : `It waits on you to say which lobbying names are ${row.trade.ticker}’s company.` }}
+                    {{ ' ' }}{{ waiting === 'who' ? 'It waits on you to say which member this name is.' : 'It waits on your yes or no under Lobbying names.' }}
                     <v-btn variant="text" :ripple="false" class="link" @click="$emit('choose', waiting)">Choose it in Needs your choice</v-btn>
                 </template>
             </div>

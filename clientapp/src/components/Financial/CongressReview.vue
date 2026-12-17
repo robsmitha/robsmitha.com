@@ -83,19 +83,19 @@
             <!-- Lobbying names: by company, the person's stocks and the most traded first -->
             <div v-else-if="tab === 'names'" class="d-flex flex-column ga-3">
                 <p class="say">
-                    Lobbying records list clients by name, and a search for a company’s name finds more than the company: a
-                    trade group, a charity, another firm with a similar name. Say which names are the company. Only their reports
-                    are read, so a member’s trade is never tied to someone else’s lobbying.
+                    To tie a trade to lobbying, the page looks up the company’s name in lobbying records. That also turns up
+                    look-alikes: a trade group, a charity, a firm with a similar name. Answer for each name. Only the ones you say
+                    yes to are used, so a member’s trade is never tied to someone else’s lobbying.
                 </p>
                 <div v-if="exact.length" class="bulk">
                     <span class="grow">{{ plural(exact.length, 'name is', 'names are') }} exactly a company’s own name, the usual case.</span>
                     <v-btn v-if="!asking" variant="outlined" class="text-none" :disabled="!!store.saving" @click="asking = true">
-                        Mark {{ exact.length === 1 ? 'it' : `all ${exact.length}` }} as the company…
+                        Say yes to {{ exact.length === 1 ? 'it' : `all ${exact.length}` }}…
                     </v-btn>
                     <span v-else class="d-flex flex-wrap align-center ga-3">
                         <span class="text-body-2 text-muted">You can change any of them under Decided.</span>
                         <v-btn color="primary" variant="flat" class="text-none" :loading="store.saving === 'clients:bulk'"
-                            :disabled="!!store.saving && store.saving !== 'clients:bulk'" @click="markExact">Yes, mark {{ exact.length }}</v-btn>
+                            :disabled="!!store.saving && store.saving !== 'clients:bulk'" @click="markExact">Yes to {{ exact.length === 1 ? 'it' : `all ${exact.length}` }}</v-btn>
                         <v-btn variant="text" :ripple="false" class="link" :disabled="store.saving === 'clients:bulk'" @click="asking = false">Cancel</v-btn>
                     </span>
                 </div>
@@ -108,8 +108,9 @@
                         <span class="ml-auto text-body-2 text-muted">Decides links for {{ plural(co.trades, 'trade', 'trades') }}</span>
                     </div>
                     <div v-for="c in co.names" :key="c.clientName" class="name">
+                        <!-- The question, then buttons that say what each answer does -->
                         <div class="grow d-flex flex-column">
-                            <span class="font-weight-bold">“{{ c.clientName }}”</span>
+                            <span class="font-weight-bold">Is “{{ c.clientName }}” {{ co.company }}?</span>
                             <span class="text-body-2 text-muted">
                                 {{ c.exact ? 'Exactly the company’s name' : 'Not exactly the company’s name' }} ·
                                 listed by {{ plural(c.records, 'lobbying firm', 'lobbying firms') }}
@@ -117,9 +118,13 @@
                         </div>
                         <div class="d-flex flex-wrap ga-2">
                             <v-btn color="primary" variant="flat" class="text-none" :loading="busy(c, true)" :disabled="other(c, true)"
-                                @click="store.decideClient(c.ticker, c.clientName, true, `“${c.clientName}” is ${c.company}.`)">It’s {{ co.company }}</v-btn>
+                                @click="store.decideClient(c.ticker, c.clientName, true, `Yes: “${c.clientName}” is ${c.company}, so its lobbying is used.`)">
+                                Yes, use its lobbying
+                            </v-btn>
                             <v-btn variant="outlined" class="text-none" :loading="busy(c, false)" :disabled="other(c, false)"
-                                @click="store.decideClient(c.ticker, c.clientName, false, `“${c.clientName}” is someone else.`)">Someone else</v-btn>
+                                @click="store.decideClient(c.ticker, c.clientName, false, `No: “${c.clientName}” isn’t ${c.company}, so its lobbying is ignored.`)">
+                                No, ignore it
+                            </v-btn>
                         </div>
                     </div>
                 </div>
@@ -205,7 +210,7 @@ const companies = computed(() => {
   return [...byTicker.values()]
 })
 
-/** Names that are exactly their company's own: what "Mark all" sends, at most 100 at once */
+/** Names that are exactly their company's own: what "Say yes to all" sends, at most 100 at once */
 const exact = computed(() => waitingClients.value.filter(c => c.exact).slice(0, 100))
 
 type Decided = { key: string, at: string, head: string, name: string, status: string, action: string, saving: string, run: () => Promise<boolean> }
@@ -228,8 +233,8 @@ const decided = computed<Decided[]>(() => [
       at: c.decidedAt ?? '',
       head: c.ticker,
       name: c.clientName,
-      status: yes ? `Is ${c.company}: its reports are read` : 'Someone else: never read, never suggested again',
-      action: yes ? 'It’s someone else' : `It’s ${c.company}`,
+      status: yes ? `Yes, it’s ${c.company}: its lobbying is used` : `No, it isn’t ${c.company}: its lobbying is ignored`,
+      action: yes ? 'Change to no' : 'Change to yes',
       saving: `client:${c.ticker}:${c.clientName}:${!yes}`,
       run: () => store.decideClient(c.ticker, c.clientName, !yes),
     }
@@ -257,7 +262,7 @@ const progress = computed(() => {
 
 const tabs = computed(() => [
   { key: 'who' as const, count: props.review.members.length, label: 'Who filed', desc: 'Names on filings that fit more than one member, or none.', size: 5, what: ['name', 'names'] },
-  { key: 'names' as const, count: waitingClients.value.length, label: 'Lobbying names', desc: 'Which lobbying clients are the company.', size: 5, what: ['company', 'companies'] },
+  { key: 'names' as const, count: waitingClients.value.length, label: 'Lobbying names', desc: 'Names found in lobbying records: is each one the company?', size: 5, what: ['company', 'companies'] },
   { key: 'bills' as const, count: props.review.billChecks.length, label: 'Bill numbers', desc: 'Never linked: for your information only.', size: 10, what: ['bill number', 'bill numbers'] },
   { key: 'decided' as const, count: decided.value.length, label: 'Decided', desc: 'Every choice you’ve made, newest first. A change takes effect on the next hourly run.', size: 10, what: ['choice', 'choices'] },
 ])
@@ -299,7 +304,7 @@ const rangeText = computed(() => {
 const asking = ref(false)
 const markExact = async () => {
   const choices = exact.value.map(c => ({ ticker: c.ticker, clientName: c.clientName, approve: true }))
-  if (await store.decideClients(choices, `Marked ${plural(choices.length, 'name', 'names')} as their companies.`)) asking.value = false
+  if (await store.decideClients(choices, `Yes to ${plural(choices.length, 'name', 'names')}: their lobbying is used.`)) asking.value = false
 }
 
 const undoing = computed(() => !!store.saving?.endsWith(':undo'))
