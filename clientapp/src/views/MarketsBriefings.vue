@@ -1,5 +1,5 @@
 <!-- Markets › Briefings (docs/market-briefings-review.md): one email on market mornings about what's new in the stocks
-     the person holds and watches, written by code, with a page for each. The settings, the address it goes to, and
+     the person holds and watches, written by code or the assistant, with a page for each. The settings, the address it goes to, and
      the past briefings. Each setting saves by itself. Declared in router/index.ts at /markets/briefings, not under
      pages/, so it gets the markets layout once. -->
 <template>
@@ -175,6 +175,20 @@
                                 @update:model-value="(v: boolean | null) => store.save('showAmounts', { showAmounts: !!v })" />
                         </div>
 
+                        <div v-if="s.writingAvailable" class="ln">
+                            <div>
+                                <span>Written by the assistant</span>
+                                <small v-if="s.aiWriting">
+                                    On: the assistant writes a short version of each item from the facts code found. Code checks every number and date in it,
+                                    and sends its own version if anything doesn’t match.
+                                </small>
+                                <small v-else>Off: code writes every word.</small>
+                            </div>
+                            <v-switch :model-value="s.aiWriting" density="compact" hide-details inset color="primary" :loading="busy('aiWriting')"
+                                aria-label="Written by the assistant" class="flex-grow-0"
+                                @update:model-value="(v: boolean | null) => store.save('aiWriting', { aiWriting: !!v })" />
+                        </div>
+
                         <div class="field">
                             <span>Big move, close to close</span>
                             <div class="d-flex flex-wrap ga-3">
@@ -244,7 +258,23 @@
                                 <dt>Emailed</dt>
                                 <dd class="text-high-emphasis">{{ s.monthEmailed }}</dd>
                             </div>
+                            <div v-if="s.writingAvailable">
+                                <dt>Written by the assistant</dt>
+                                <dd class="text-high-emphasis">{{ s.monthWritten }}</dd>
+                                <small v-if="s.monthFallbacks">{{ s.monthFallbacks }} by code instead</small>
+                            </div>
                         </dl>
+
+                        <div v-if="s.writingAvailable" class="field">
+                            <span>The assistant’s writing: {{ money(s.monthSpent) }} of your {{ target(s.monthlyLimit) }} limit</span>
+                            <v-progress-linear :model-value="spentPercent" :color="s.limitReached || s.siteLimitReached ? 'warning' : 'primary'" height="6" rounded
+                                :aria-label="`${money(s.monthSpent)} of your ${target(s.monthlyLimit)} monthly limit`" />
+                            <small v-if="s.siteLimitReached">This site’s monthly limit is reached, so digests are written by code until {{ resets }}.</small>
+                            <small v-else-if="s.limitReached">Your limit is reached, so digests are written by code until {{ resets }}. A higher limit starts it again.</small>
+                            <small v-else>At your limit, digests are written by code until the 1st, and the next email says so once.</small>
+                            <v-select :model-value="s.monthlyLimit" :items="limitItems" label="Monthly limit" density="compact" variant="outlined" hide-details
+                                class="time mt-1" :loading="busy('monthlyLimit')" @update:model-value="(v: number) => store.save('monthlyLimit', { monthlyLimit: v })" />
+                        </div>
                     </section>
                 </div>
             </div>
@@ -256,6 +286,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { DAYS, SECTIONS, SEND_TIMES, briefingPath, dayLabel, marksLine, newYorkDay, newYorkTime, pastLine, timeLabel, type SettingsChange } from '@/services/briefings.service'
+import { money, monthName, target } from '@/composables/budgetFormat'
 import { useBriefingsStore } from '@/store/briefings'
 
 const store = useBriefingsStore()
@@ -275,6 +306,22 @@ const emailing = computed(() => !!s.value && s.value.emailOn && s.value.confirme
 
 /** Between the open and the close, the day's moves aren't final */
 const duringTheDay = computed(() => !!s.value && s.value.sendAt >= '09:30' && s.value.sendAt < '16:00')
+
+/** How much of the month's limit the assistant's writing has used, for the bar */
+const spentPercent = computed(() => !s.value || s.value.monthlyLimit <= 0 ? 0 : Math.min(100, s.value.monthSpent / s.value.monthlyLimit * 100))
+
+/** The limits the site allows, and the person's own if the site's is now lower */
+const limitItems = computed(() => {
+    if (!s.value) return []
+    const values = [...new Set([...s.value.limitChoices, s.value.monthlyLimit])].filter(v => v > 0).sort((a, b) => a - b)
+    return values.map(v => ({ value: v, title: target(v) }))
+})
+
+/** "February 1": when the limit starts again */
+const resets = computed(() => {
+    const [, m, d] = (s.value?.limitResetsOn ?? '').split('-').map(Number)
+    return m ? `${monthName(m)} ${d}` : 'the 1st'
+})
 
 function setDays (days: string[]) {
     if (!days.length) {
