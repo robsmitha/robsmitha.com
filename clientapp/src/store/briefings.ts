@@ -18,8 +18,8 @@ export const messageOf = (response: Response, fallback: string) => {
 const isSettings = (data: any): data is BriefingSettings => typeof data?.available === 'boolean' && Array.isArray(data?.past)
 
 /**
- * A host from before Phase 2 sends no marks or mutes, and one from before Phase 3 nothing about the assistant's
- * writing: the page shows without them
+ * A host from before Phase 2 sends no marks or mutes, one from before Phase 3 nothing about the assistant's writing,
+ * and one from before Phase 4 nothing about alerts: the page shows without them
  */
 const complete = (s: BriefingSettings): BriefingSettings => ({
   ...s,
@@ -35,6 +35,16 @@ const complete = (s: BriefingSettings): BriefingSettings => ({
   limitResetsOn: s.limitResetsOn ?? '',
   monthWritten: s.monthWritten ?? 0,
   monthFallbacks: s.monthFallbacks ?? 0,
+  alertsOn: s.alertsOn ?? false,
+  alertKinds: s.alertKinds ?? [],
+  alertsPerDay: s.alertsPerDay ?? 3,
+  quietFrom: s.quietFrom ?? '21:00',
+  quietTo: s.quietTo ?? '07:00',
+  quietFromChoices: s.quietFromChoices ?? [],
+  quietToChoices: s.quietToChoices ?? [],
+  alertsToday: s.alertsToday ?? 0,
+  monthAlerts: s.monthAlerts ?? 0,
+  monthAlertsHeld: s.monthAlertsHeld ?? 0,
 })
 
 // Saves wait for the one before, so the last answer has every change in it

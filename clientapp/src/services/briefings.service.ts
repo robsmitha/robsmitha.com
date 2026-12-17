@@ -25,10 +25,17 @@ export const DAYS = [
   { value: 'fri', title: 'Fri' },
 ] as const
 
+/** The kinds of alert a person can choose (Phase 4), in the server's words */
+export const ALERT_KINDS = [
+  { value: 'filings', title: 'Serious filings' },
+  { value: 'moves', title: 'Moves of 8% or more' },
+  { value: 'insiders', title: 'Several insiders buying' },
+] as const
+
 export type PastBriefing = {
   /** For its page; null when it has none (a quiet day, or one never built) */
   id: string | null
-  kind: 'digest' | 'preview'
+  kind: 'digest' | 'preview' | 'alert'
   period: string
   /** The New York date it's for, yyyy-mm-dd */
   date: string
@@ -107,12 +114,26 @@ export type BriefingSettings = {
   /** This month's digests the assistant wrote, and those that went as code wrote them instead */
   monthWritten: number
   monthFallbacks: number
+  /** Alerts by email about stocks the person holds; only once the address is confirmed */
+  alertsOn: boolean
+  /** filings, moves, insiders */
+  alertKinds: string[]
+  alertsPerDay: number
+  /** "21:00" and "07:00", New York time */
+  quietFrom: string
+  quietTo: string
+  quietFromChoices: string[]
+  quietToChoices: string[]
+  /** Alerts emailed today, and this month; and this month's held back (past the day's most, or a stock already alerted) */
+  alertsToday: number
+  monthAlerts: number
+  monthAlertsHeld: number
 }
 
 /** Only what changed is sent: a field left out is left as it is */
 export type SettingsChange = Partial<Pick<BriefingSettings, 'on' | 'emailOn' | 'days' | 'sendAt' | 'sections' | 'length' | 'nothingNewLine'
   | 'showAmounts' | 'holdingMovePercent' | 'watchMovePercent' | 'insiderMinDollars' | 'insiderMinPercent' | 'stockLimitPercent'
-  | 'aiWriting' | 'monthlyLimit'>>
+  | 'aiWriting' | 'monthlyLimit' | 'alertsOn' | 'alertKinds' | 'alertsPerDay' | 'quietFrom' | 'quietTo'>>
 
 export type BriefingLine = {
   key: string
@@ -171,11 +192,15 @@ export type BriefingContent = {
   writtenBy: 'assistant' | 'code' | null
   /** Why code wrote it: off, limit, site-limit, checks, refused, time or error */
   writingNote: string | null
+  /** An alert's "Why you got this" line */
+  why?: string | null
+  /** An alert held back: why it wasn't emailed */
+  heldLine?: string | null
 }
 
 export type BriefingPage = {
   id: string
-  kind: 'digest' | 'preview'
+  kind: 'digest' | 'preview' | 'alert'
   state: PastBriefing['state']
   reason: string | null
   deliveredAt: string | null
@@ -190,6 +215,8 @@ export type BriefingPage = {
   itemStarters: { item: number, questions: string[] }[]
   /** Kept conversations asked from this briefing, newest first (only with "Keep my history" on) */
   questions: { id: string, title: string, lastAt: string }[]
+  /** An alert's page: the person's other alerts that day, oldest first */
+  sameDay?: PastBriefing[]
 }
 
 export type BriefingMark = { item: number, useful: boolean }
@@ -256,6 +283,7 @@ export const pastLine = (p: PastBriefing) => {
   const updates = `${p.items} ${p.items === 1 ? 'update' : 'updates'}`
   const at = p.deliveredAt ? newYorkTime(p.deliveredAt) : null
   if (p.kind === 'preview') return { what: `Seen on the page · ${updates}`, how: at ? `Built ${at}` : 'Built' }
+  if (p.kind === 'alert') return alertLine(p, at)
   switch (p.state) {
     case 'sent': return { what: `Digest · ${updates}`, how: `Emailed ${at}` }
     case 'on-page': return { what: `Digest · ${updates}`, how: reasonLine(p.reason) ?? 'On this page' }
@@ -264,6 +292,18 @@ export const pastLine = (p: PastBriefing) => {
     case 'skipped': return { what: p.reason === 'nothing-new' ? 'Nothing new' : 'Not made', how: reasonLine(p.reason) ?? 'Not sent' }
     case 'failed': return { what: 'Couldn’t be made', how: 'Not sent' }
     default: return { what: 'Being made', how: at ? `Due ${at}` : '' }
+  }
+}
+
+/** An alert: emailed, held on the page, or why not */
+const alertLine = (p: PastBriefing, at: string | null) => {
+  const what = `Alert · ${p.items === 1 ? '1 stock' : `${p.items} stocks`}`
+  switch (p.state) {
+    case 'sent': return { what, how: `Emailed ${at}` }
+    case 'unknown': return { what, how: 'The email may not have arrived' }
+    case 'late': return { what, how: 'Not emailed: too late to be news' }
+    case 'skipped': return { what, how: reasonLine(p.reason) ?? 'Not emailed' }
+    default: return { what, how: 'Being sent' }
   }
 }
 
@@ -276,6 +316,8 @@ const reasonLine = (reason: string | null) => {
     case 'nothing-new': return 'Nothing to send'
     case 'turned-off': return 'Briefings were off'
     case 'no-access': return 'Your access changed'
+    case 'alert-cap': return 'Held: the day’s alerts were sent'
+    case 'same-stock': return 'Held: that stock already had an alert today'
     default: return null
   }
 }

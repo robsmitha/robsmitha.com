@@ -3,7 +3,8 @@
      news site is ever HTML here. The email's "#item-n" links land on their item. Declared in router/index.ts.
      Phase 2: each item can be marked Useful or Not useful, and asked about in the drawer, which gets only the
      briefing's id and the item's number. Phase 3: the assistant's summary and short text, as the email had them, shown
-     as text above code's facts, which they were checked against. -->
+     as text above code's facts, which they were checked against. Phase 4: an alert's page, with why it came (or why it
+     was held back) and the person's other alerts that day. -->
 <template>
     <MoneyPage :title="title" :error="error" :loading="!b && !error && !notFound">
         <template #before>
@@ -24,6 +25,7 @@
                 <p v-if="b.now" class="dim">
                     What was sent stays as sent. Prices marked Now are from {{ b.now.at ? `${newYorkDay(b.now.at)}, ${newYorkTime(b.now.at)} ET` : 'when you opened this page' }}.
                 </p>
+                <p v-if="c!.heldLine" class="text-body-2">{{ c!.heldLine }}</p>
                 <p v-for="(n, i) in c!.notes" :key="i" class="text-body-2">{{ n }}</p>
             </div>
 
@@ -170,6 +172,16 @@
                 </div>
             </section>
 
+            <!-- An alert's page: the person's other alerts that day, emailed or held back -->
+            <section v-if="b.sameDay?.length" class="panel" aria-labelledby="same-day">
+                <div class="panel-head"><h2 id="same-day">Your other alerts that day</h2></div>
+                <div v-for="p in b.sameDay" :key="p.period" class="ln">
+                    <router-link v-if="p.id" :to="briefingPath(p.id)">{{ pastLine(p).what }}</router-link>
+                    <span v-else>{{ pastLine(p).what }}</span>
+                    <span class="text-muted text-no-wrap">{{ pastLine(p).how }}</span>
+                </div>
+            </section>
+
             <section v-if="c!.lastWeek.length" class="panel" aria-labelledby="last-week">
                 <div class="panel-head"><h2 id="last-week">Last week</h2></div>
                 <p v-for="(l, i) in c!.lastWeek" :key="i" :class="i === 0 ? 'dim' : 'text-body-2'">{{ l }}</p>
@@ -187,6 +199,7 @@
                 <p v-if="c!.notChecked.length" class="text-body-2">
                     <strong>Not checked:</strong> {{ c!.notChecked.join('; ') }}. That isn’t the same as nothing found.
                 </p>
+                <p v-if="c!.why" class="text-body-2">{{ c!.why }}</p>
                 <p v-if="writingLine" class="dim">{{ writingLine }}</p>
                 <p v-if="c!.sources.length" class="dim">Sources: {{ andList(c!.sources) }}.</p>
                 <p class="dim">Moves and news are matched by date only. Nothing here says why a price moved. Facts, not advice.</p>
@@ -202,7 +215,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { money, moveClass, signedPercent } from '@/composables/budgetFormat'
-import service, { type BriefingItem, type BriefingMark, type BriefingPage, dayLabel, headlineHref, newYorkDay, newYorkTime, safeHref } from '@/services/briefings.service'
+import service, { type BriefingItem, type BriefingMark, type BriefingPage, briefingPath, dayLabel, headlineHref, newYorkDay, newYorkTime, pastLine, safeHref } from '@/services/briefings.service'
 import { stockPath } from '@/services/investments.service'
 import { type BriefingFocus, useAssistantStore } from '@/store/assistant'
 import { messageOf } from '@/store/briefings'
@@ -218,6 +231,7 @@ const notFound = ref(false)
 
 const title = computed(() => {
   if (!c.value) return 'Market briefing'
+  if (b.value!.kind === 'alert') return `Alert, ${dayLabel(c.value.date)}`
   return b.value!.kind === 'preview' ? `Today’s briefing, ${dayLabel(c.value.date)}` : `Market briefing, ${dayLabel(c.value.date)}`
 })
 
@@ -226,6 +240,14 @@ const when = (iso: string) => `${newYorkTime(iso)} ET`
 const subLine = computed(() => {
   const page = b.value!
   const content = page.content
+  if (page.kind === 'alert') {
+    const sent = page.state === 'sent' && page.deliveredAt ? `Emailed ${when(page.deliveredAt)}.`
+      : page.state === 'unknown' ? 'The email may not have arrived.'
+      : page.state === 'skipped' ? 'Kept on this page, not emailed.'
+      : page.state === 'late' ? 'Not emailed: too late to be news.'
+      : 'Being sent.'
+    return [sent, `Found at ${when(content.builtAt)}.`, content.pricesLine].filter(Boolean).join(' ')
+  }
   const how = page.kind === 'preview'
     ? `Made ${when(content.builtAt)}, on this page only, and nothing in it counts as told.`
     : page.state === 'sent' && page.deliveredAt ? `Emailed ${when(page.deliveredAt)}.`
