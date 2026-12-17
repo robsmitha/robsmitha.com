@@ -62,6 +62,26 @@ const routes = [
     props: true,
     meta: { layout: 'markets' },
   },
+  // Market briefings (docs/market-briefings-review.md): the settings, and each briefing's page
+  {
+    path: '/markets/briefings',
+    name: 'markets-briefings',
+    component: () => import('@/views/MarketsBriefings.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/briefings/:id',
+    name: 'market-briefing',
+    component: () => import('@/views/MarketsBriefing.vue'),
+    props: true,
+    meta: { layout: 'markets' },
+  },
+  // A briefing email's stop link: signed out, so it isn't under /markets
+  {
+    path: '/briefings/stop',
+    name: 'briefings-stop',
+    component: () => import('@/views/BriefingStop.vue'),
+  },
   {
     path: '/markets/stocks/:symbol',
     name: 'investment-stock',
@@ -99,6 +119,10 @@ const router = createRouter({
     // Back/forward returns to where the reader was.
     if (savedPosition) {
       return savedPosition
+    }
+    // A briefing scrolls to its item once it has loaded, and the stop link's fragment is a token, not a place
+    if (to.name === 'market-briefing' || to.name === 'briefings-stop') {
+      return { top: 0 }
     }
     // Links like /#projects scroll to that section, clearing the fixed 64px app bar.
     if (to.hash) {
