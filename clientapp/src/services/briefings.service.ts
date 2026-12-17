@@ -88,11 +88,31 @@ export type BriefingSettings = {
   mutes: BriefingMute[]
   monthBriefings: number
   monthEmailed: number
+  /** The assistant writes the digest's short text from code's facts, and code checks it before it goes */
+  aiWriting: boolean
+  /** This site has the assistant's writing turned on */
+  writingAvailable: boolean
+  /** Dollars a month the assistant's writing may cost for this person */
+  monthlyLimit: number
+  /** The limits this site allows, in dollars */
+  limitChoices: number[]
+  /** What the writing cost this month, from the 1st in New York */
+  monthSpent: number
+  /** The person's limit is reached: digests are written by code until limitResetsOn */
+  limitReached: boolean
+  /** The whole site's limit is reached */
+  siteLimitReached: boolean
+  /** The 1st of next month, yyyy-mm-dd */
+  limitResetsOn: string
+  /** This month's digests the assistant wrote, and those that went as code wrote them instead */
+  monthWritten: number
+  monthFallbacks: number
 }
 
 /** Only what changed is sent: a field left out is left as it is */
 export type SettingsChange = Partial<Pick<BriefingSettings, 'on' | 'emailOn' | 'days' | 'sendAt' | 'sections' | 'length' | 'nothingNewLine'
-  | 'showAmounts' | 'holdingMovePercent' | 'watchMovePercent' | 'insiderMinDollars' | 'insiderMinPercent' | 'stockLimitPercent'>>
+  | 'showAmounts' | 'holdingMovePercent' | 'watchMovePercent' | 'insiderMinDollars' | 'insiderMinPercent' | 'stockLimitPercent'
+  | 'aiWriting' | 'monthlyLimit'>>
 
 export type BriefingLine = {
   key: string
@@ -121,6 +141,8 @@ export type BriefingItem = {
   /** Untrusted text from a news source: shown in quotes, as text */
   headlines: { headline: string, site: string, at: string, url: string }[]
   tickers: { ticker: string, trades: number }[]
+  /** The assistant's short version of the lines, checked against them; null when code wrote it */
+  written: string | null
 }
 
 export type BriefingContent = {
@@ -143,6 +165,12 @@ export type BriefingContent = {
   fredNotice: boolean
   nothingNewLine: string | null
   subject: string
+  /** The assistant's one line for the top; null when code wrote the briefing */
+  summary: string | null
+  /** Who wrote the short text; null on a briefing from before the assistant wrote any */
+  writtenBy: 'assistant' | 'code' | null
+  /** Why code wrote it: off, limit, site-limit, checks, refused, time or error */
+  writingNote: string | null
 }
 
 export type BriefingPage = {

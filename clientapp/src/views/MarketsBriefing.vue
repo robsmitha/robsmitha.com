@@ -2,7 +2,8 @@
      the prices then and now, and any correction made since. Every word is the server's; nothing from a filing or a
      news site is ever HTML here. The email's "#item-n" links land on their item. Declared in router/index.ts.
      Phase 2: each item can be marked Useful or Not useful, and asked about in the drawer, which gets only the
-     briefing's id and the item's number. -->
+     briefing's id and the item's number. Phase 3: the assistant's summary and short text, as the email had them, shown
+     as text above code's facts, which they were checked against. -->
 <template>
     <MoneyPage :title="title" :error="error" :loading="!b && !error && !notFound">
         <template #before>
@@ -40,6 +41,7 @@
             </div>
 
             <p v-if="c!.nothingNewLine" class="say">{{ c!.nothingNewLine }}</p>
+            <p v-if="c!.summary" class="say">{{ c!.summary }}</p>
 
             <template v-for="item in c!.items" :key="item.number">
                 <p v-if="b.emailed && item.number === c!.emailCount + 1" class="dim only-here">On this page only: the email had the first {{ c!.emailCount }}.</p>
@@ -67,6 +69,9 @@
                         </div>
                     </div>
                     <p v-if="markError?.item === item.number" class="text-body-2 text-error" role="alert">{{ markError.text }}</p>
+
+                    <!-- The assistant's short version, as the email had it; code's facts it was checked against follow -->
+                    <p v-if="item.written" class="written">{{ item.written }}</p>
 
                     <div v-for="line in item.lines" :key="line.key" class="line">
                         <p><span v-if="line.mark" class="tag mr-2">{{ line.mark }}</span>{{ line.text }}</p>
@@ -182,6 +187,7 @@
                 <p v-if="c!.notChecked.length" class="text-body-2">
                     <strong>Not checked:</strong> {{ c!.notChecked.join('; ') }}. That isn’t the same as nothing found.
                 </p>
+                <p v-if="writingLine" class="dim">{{ writingLine }}</p>
                 <p v-if="c!.sources.length" class="dim">Sources: {{ andList(c!.sources) }}.</p>
                 <p class="dim">Moves and news are matched by date only. Nothing here says why a price moved. Facts, not advice.</p>
                 <p v-if="c!.fredNotice" class="dim">
@@ -228,6 +234,24 @@ const subLine = computed(() => {
     : 'On this page.'
   const covers = `Covers ${newYorkDay(content.coversFrom)}, ${when(content.coversFrom)} to ${newYorkDay(content.coversTo)}, ${when(content.coversTo)}.`
   return [how, covers, content.pricesLine].filter(Boolean).join(' ')
+})
+
+/** Who wrote the short text, or why code did; nothing when the person turned the assistant's writing off */
+const writingLine = computed(() => {
+  const content = c.value
+  if (!content) return null
+  if (content.writtenBy === 'assistant') {
+    return 'The assistant wrote the short text from the facts code found, and code checked every number and date in it against them. The facts are under each item.'
+  }
+  switch (content.writingNote) {
+    case 'limit': return 'Code wrote this briefing: your monthly limit for the assistant’s writing was reached.'
+    case 'site-limit': return 'Code wrote this briefing: this site’s monthly limit for the assistant’s writing was reached.'
+    case 'checks': return 'Code wrote this briefing: the assistant’s version didn’t pass code’s checks, so it wasn’t used.'
+    case 'refused': return 'Code wrote this briefing: the assistant didn’t write one.'
+    case 'time': return 'Code wrote this briefing: the assistant’s version wasn’t ready in time.'
+    case 'error': return 'Code wrote this briefing: the assistant couldn’t be reached.'
+    default: return null
+  }
 })
 
 const nowOf = (symbol: string | null) => symbol ? b.value?.now?.prices.find(p => p.symbol === symbol) ?? null : null
@@ -340,6 +364,12 @@ watch(() => props.id, load, { immediate: true })
 .line {
     display: grid;
     gap: 2px;
+}
+
+/* The assistant's short version leads; code's facts, with their sources, follow */
+.written {
+    font-size: 1.0625rem;
+    line-height: 1.55;
 }
 
 .line small,
