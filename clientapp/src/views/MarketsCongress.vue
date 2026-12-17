@@ -21,43 +21,7 @@
 
             <CongressReview v-if="store.review" :review="store.review" />
 
-            <section class="panel" aria-labelledby="trades">
-                <div class="panel-head">
-                    <h2 id="trades">Stock trades</h2>
-                    <span class="dim">Newest disclosure first</span>
-                </div>
-                <div class="d-flex flex-wrap ga-3">
-                    <v-btn-toggle :model-value="store.filter.chamber ?? 'both'" density="compact" variant="outlined" divided mandatory color="primary"
-                        aria-label="Chamber" @update:model-value="setChamber">
-                        <v-btn value="both" class="text-none">Both</v-btn>
-                        <v-btn value="house" class="text-none">House</v-btn>
-                        <v-btn value="senate" class="text-none">Senate</v-btn>
-                    </v-btn-toggle>
-                    <v-btn-toggle :model-value="store.filter.type ?? 'all'" density="compact" variant="outlined" divided mandatory color="primary"
-                        aria-label="Bought or sold" @update:model-value="setType">
-                        <v-btn value="all" class="text-none">All</v-btn>
-                        <v-btn value="purchase" class="text-none">Bought</v-btn>
-                        <v-btn value="sale" class="text-none">Sold</v-btn>
-                    </v-btn-toggle>
-                </div>
-                <v-skeleton-loader v-if="!store.list && !store.listError" type="list-item-three-line, list-item-three-line" />
-                <p v-else-if="store.listError && !store.list" class="dim">{{ store.listError }}</p>
-                <template v-else-if="store.list">
-                    <v-progress-linear v-if="store.listLoading && store.filter.page === 1" indeterminate color="primary" height="2" />
-                    <ul v-if="store.list.groups.length" class="plain">
-                        <CongressTradeGroup v-for="g in store.list.groups" :key="`${g.member.slug}:${g.disclosureDate}`" :group="g" />
-                    </ul>
-                    <p v-else class="dim">{{ page.asOf.trades ? 'No trades for this choice.' : 'Trades come in twice a day. The first are on their way.' }}</p>
-                    <v-btn v-if="store.list.more" variant="outlined" class="text-none align-self-start" :loading="store.listLoading" @click="store.more()">
-                        More trades
-                    </v-btn>
-                    <p v-if="store.listError" class="dim">{{ store.listError }}</p>
-                </template>
-                <p class="dim">
-                    Amounts are the ranges members report, not exact figures. A trade can be a spouse’s, a child’s or made by a
-                    broker. The law asks for disclosure within {{ page.onTime.limitDays }} days.
-                </p>
-            </section>
+            <CongressTradesTable :limit-days="page.onTime.limitDays" :as-of-trades="page.asOf.trades" />
 
             <div class="cols">
                 <section class="panel" aria-labelledby="yours">
@@ -215,9 +179,6 @@ const asOfLine = computed(() => {
   if (!a) return ''
   return `Trades as of ${when(a.trades)} · votes as of ${when(a.houseVotes ?? a.senateVotes)} · committees as of ${when(a.committees)} · lobbying as of ${when(a.lobbying)}`
 })
-
-const setChamber = (v: string) => store.setFilter({ chamber: v === 'house' || v === 'senate' ? v : null })
-const setType = (v: string) => store.setFilter({ type: v === 'purchase' || v === 'sale' ? v : null })
 
 onMounted(() => store.load())
 </script>

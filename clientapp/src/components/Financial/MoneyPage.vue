@@ -271,6 +271,17 @@ defineProps<{
     display: none;
 }
 
+/* Vuetify shades the current page at the theme's border opacity, which is 1 here, so the number vanished
+   into a solid square. The current page gets the light tint a chosen toggle has instead. */
+.money .v-pagination__item--is-active .v-btn {
+    color: rgb(var(--v-theme-primary));
+    font-weight: 600;
+}
+
+.money .v-pagination__item--is-active .v-btn__overlay {
+    opacity: var(--v-activated-opacity);
+}
+
 .money :is(a, button, summary):focus-visible {
     outline: 2px solid rgb(var(--v-theme-primary));
     outline-offset: 2px;
