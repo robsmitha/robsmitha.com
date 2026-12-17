@@ -1,5 +1,6 @@
 <!-- Headlines from the last 3 days: about what you hold or watch, or about one stock on its page. Ones with a hidden
-     phrase are left out unless you ask to see them. Headlines are Finnhub's text, shown as text. -->
+     phrase are left out unless you ask to see them. Headlines are Finnhub's text, shown as text. A search and pages
+     of 10, both in the page (SearchList). -->
 <template>
     <div class="d-flex flex-column ga-3">
         <v-btn-toggle v-if="!symbol" :model-value="store.choice" mandatory density="compact" variant="outlined" divided
@@ -12,24 +13,28 @@
         <v-skeleton-loader v-if="!d" type="list-item-two-line, list-item-two-line, list-item-two-line" />
         <template v-else>
             <p v-if="store.error" class="dim mb-0">{{ store.error }}</p>
-            <ul v-if="shown.length" class="plain news" :class="{ refreshing: store.loading }">
-                <li v-for="n in shown" :key="n.id" class="ln">
-                    <div>
-                        <a :href="n.url" target="_blank" rel="noopener noreferrer nofollow" class="text-high-emphasis">{{ n.headline }}</a>
-                        <small>
-                            {{ [n.source, when(n.at)].filter(Boolean).join(' · ') }}
-                            <template v-if="!symbol">
-                                ·
-                                <template v-for="(s, i) in n.symbols" :key="s">
-                                    <router-link :to="stockPath(s)" class="sym-link">{{ s }}</router-link>{{ i < n.symbols.length - 1 ? ', ' : '' }}
-                                </template>
-                            </template>
-                        </small>
-                    </div>
-                    <span v-if="n.hidden" class="tag text-medium-emphasis">Hidden</span>
-                </li>
-            </ul>
-            <p v-else-if="!d.pending" class="dim mb-0">{{ emptyText }}</p>
+            <SearchList :items="shown" :text="searchText" label="Search headlines" :noun="['headline', 'headlines']">
+                <template #default="{ items }">
+                    <ul v-if="items.length" class="plain news" :class="{ refreshing: store.loading }">
+                        <li v-for="n in items" :key="n.id" class="ln">
+                            <div>
+                                <a :href="n.url" target="_blank" rel="noopener noreferrer nofollow" class="text-high-emphasis">{{ n.headline }}</a>
+                                <small>
+                                    {{ [n.source, when(n.at)].filter(Boolean).join(' · ') }}
+                                    <template v-if="!symbol">
+                                        ·
+                                        <template v-for="(s, i) in n.symbols" :key="s">
+                                            <router-link :to="stockPath(s)" class="sym-link">{{ s }}</router-link>{{ i < n.symbols.length - 1 ? ', ' : '' }}
+                                        </template>
+                                    </template>
+                                </small>
+                            </div>
+                            <span v-if="n.hidden" class="tag text-medium-emphasis">Hidden</span>
+                        </li>
+                    </ul>
+                </template>
+            </SearchList>
+            <p v-if="!shown.length && !d.pending" class="dim mb-0">{{ emptyText }}</p>
             <p v-if="d.pending" class="dim mb-0">Some headlines are still coming from Finnhub.</p>
             <p v-if="d.providerDown" class="dim mb-0">Finnhub isn’t answering for some headlines right now.</p>
 
@@ -63,7 +68,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { clockTime } from '@/composables/budgetFormat'
-import { stockPath } from '@/services/investments.service'
+import { type NewsItem, stockPath } from '@/services/investments.service'
 import { useInvestmentNewsStore } from '@/store/investmentNews'
 
 const props = defineProps<{ symbol?: string }>()
@@ -84,6 +89,9 @@ function when (iso: string) {
         ? clockTime(iso)
         : at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
+
+/** What a headline can be found by: its words, where it's from, its symbols and its day as shown */
+const searchText = (n: NewsItem) => `${n.headline} ${n.source} ${n.symbols.join(' ')} ${when(n.at)}`
 
 function phrases (value: unknown) {
     const list = (Array.isArray(value) ? value : []).map(v => String(v).trim()).filter(Boolean)

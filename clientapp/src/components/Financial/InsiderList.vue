@@ -1,16 +1,22 @@
-<!-- Insiders' trades in shares over the last 90 days, newest first, and what they bought less what they sold -->
+<!-- Insiders' trades in shares over the last 90 days, newest first, and what they bought less what they sold. A search
+     and pages of 10, both in the page (SearchList). -->
 <template>
     <div class="d-flex flex-column ga-2">
         <p class="text-body-2 mb-0" :class="net == null || net === 0 ? 'text-muted' : 'text-high-emphasis'">{{ netLine }}</p>
-        <ul v-if="trades.length" class="plain">
-            <li v-for="(t, i) in trades" :key="i" class="ln">
-                <div>
-                    <span class="text-high-emphasis">{{ t.name }}</span>
-                    <small>{{ what(t) }}</small>
-                </div>
-                <span class="text-body-2 text-muted">{{ shortDate(t.date) }}</span>
-            </li>
-        </ul>
+        <!-- The line above is about every trade; the search only narrows the list -->
+        <SearchList :items="trades" :text="searchText" label="Search insiders" :noun="['trade', 'trades']">
+            <template #default="{ items }">
+                <ul v-if="items.length" class="plain">
+                    <li v-for="(t, i) in items" :key="`${t.date}:${t.name}:${t.kind}:${t.shares}:${i}`" class="ln">
+                        <div>
+                            <span class="text-high-emphasis">{{ t.name }}</span>
+                            <small>{{ what(t) }}</small>
+                        </div>
+                        <span class="text-body-2 text-muted">{{ shortDate(t.date) }}</span>
+                    </li>
+                </ul>
+            </template>
+        </SearchList>
     </div>
 </template>
 
@@ -31,6 +37,9 @@ const netLine = computed(() => {
         ? `Insiders bought ${count(n)} more than they sold in the last 90 days.`
         : `Insiders sold ${count(-n)} more than they bought in the last 90 days.`
 })
+
+/** What a trade can be found by: who, what they did as written, and the day as shown */
+const searchText = (t: NonNullable<Stock['insiders']>[number]) => `${t.name} ${what(t)} ${shortDate(t.date)}`
 
 function what (t: NonNullable<Stock['insiders']>[number]) {
     const at = t.price == null ? '' : ` at ${money(t.price)}`
