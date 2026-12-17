@@ -1,28 +1,35 @@
 <!-- What's coming up in Markets: the economy's reports (FRED) and the earnings reports of what is held and watched
-     (Finnhub), in one list by date. With `limit`, only the soonest, for the Investments page. The dates are the
-     server's; this only puts them in order. -->
+     (Finnhub), in one list by date. With `limit`, only the soonest, for the Investments page; without it, a search
+     and pages of 10, both in the page (SearchList). The dates are the server's; this only puts them in order. -->
 <template>
     <div class="calendar">
         <v-skeleton-loader v-if="!ready" type="list-item-two-line, list-item-two-line, list-item-two-line" />
         <template v-else>
-            <template v-for="group in groups" :key="group.month">
-                <p v-if="!limit" class="month font-mono text-caption text-uppercase text-medium-emphasis mb-0">{{ group.label }}</p>
-                <ul class="plain">
-                    <li v-for="r in group.rows" :key="r.id" class="ln">
-                        <div>
-                            <span class="text-high-emphasis">
-                                <span class="day">{{ dayDate(r.date) }}</span>
-                                <template v-if="r.symbol">
-                                    <router-link :to="stockPath(r.symbol)" class="sym-link font-weight-bold">{{ r.symbol }}</router-link> reports
-                                </template>
-                                <template v-else>{{ r.name }}</template>
-                            </span>
-                            <small v-if="r.note">{{ r.note }}</small>
-                        </div>
-                        <span class="tag text-medium-emphasis">{{ r.tag }}</span>
-                    </li>
-                </ul>
-            </template>
+            <!-- On its own page, a search and pages of 10; the months group what's on the page -->
+            <SearchList :items="rows" :text="searchText" :searchable="!limit" label="Search the calendar" :noun="['date', 'dates']">
+                <template #default="{ items }">
+                    <div v-if="items.length" class="calendar">
+                        <template v-for="group in groupsOf(items)" :key="group.month">
+                            <p v-if="!limit" class="month font-mono text-caption text-uppercase text-medium-emphasis mb-0">{{ group.label }}</p>
+                            <ul class="plain">
+                                <li v-for="r in group.rows" :key="r.id" class="ln">
+                                    <div>
+                                        <span class="text-high-emphasis">
+                                            <span class="day">{{ dayDate(r.date) }}</span>
+                                            <template v-if="r.symbol">
+                                                <router-link :to="stockPath(r.symbol)" class="sym-link font-weight-bold">{{ r.symbol }}</router-link> reports
+                                            </template>
+                                            <template v-else>{{ r.name }}</template>
+                                        </span>
+                                        <small v-if="r.note">{{ r.note }}</small>
+                                    </div>
+                                    <span class="tag text-medium-emphasis">{{ r.tag }}</span>
+                                </li>
+                            </ul>
+                        </template>
+                    </div>
+                </template>
+            </SearchList>
             <p v-if="!rows.length && !pending" class="dim mb-0">Nothing dated in the next 90 days.</p>
 
             <template v-if="!limit">
@@ -85,16 +92,22 @@ const rows = computed<Row[]>(() => {
     return props.limit ? all.slice(0, props.limit) : all
 })
 
-const groups = computed(() => {
+/** The rows on a page under their months, in the order they came */
+function groupsOf (page: Row[]) {
     const list: { month: string, label: string, rows: Row[] }[] = []
-    for (const r of rows.value) {
+    for (const r of page) {
         const month = r.date.slice(0, 7)
         const last = list[list.length - 1]
         if (last?.month === month) last.rows.push(r)
         else list.push({ month, label: monthLabel(month), rows: [r] })
     }
     return list
-})
+}
+
+/** What a date can be found by: the report or company, its symbol, the note, the tag, and the day and month as shown.
+    An earnings row's name is the company's, so "nvidia" finds NVDA. */
+const searchText = (r: Row) => [r.name, r.symbol ?? '', r.note ?? '', r.tag, r.symbol ? 'earnings reports' : 'economy',
+    dayDate(r.date), monthLabel(r.date.slice(0, 7))].join(' ')
 
 const undated = computed(() => props.economy?.providerDown ? [] : (props.economy?.coming ?? []).filter(r => !r.date))
 const undatedReports = computed(() => undated.value.map(r => r.name))
