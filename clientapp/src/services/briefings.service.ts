@@ -37,7 +37,9 @@ export const ALERT_KINDS = [
 export type PastBriefing = {
   /** For its page; null when it has none (a quiet day, or one never built) */
   id: string | null
-  kind: 'digest' | 'preview' | 'alert'
+  /** A topic's update (Phase 5) is 'topic'; its preview, shown once, 'topic-preview' */
+  kind: 'digest' | 'preview' | 'alert' | 'topic' | 'topic-preview'
+  /** A topic's update: "{the topic's id}:{when}" */
   period: string
   /** The New York date it's for, yyyy-mm-dd */
   date: string
@@ -198,11 +200,15 @@ export type BriefingContent = {
   why?: string | null
   /** An alert held back: why it wasn't emailed */
   heldLine?: string | null
+  /** A topic's update (Phase 5): its items, story and open threads. Null for a digest or an alert. */
+  topic?: TopicRun | null
+  /** A digest's topic updates, each carried once, linking to its own page */
+  topicUpdates?: TopicCarry[]
 }
 
 export type BriefingPage = {
   id: string
-  kind: 'digest' | 'preview' | 'alert'
+  kind: PastBriefing['kind']
   state: PastBriefing['state']
   reason: string | null
   deliveredAt: string | null
@@ -225,6 +231,165 @@ export type BriefingMark = { item: number, useful: boolean }
 
 export type StopCheck = { kind: string | null, stopped: boolean }
 
+// ---- Topics (Phase 5): a question the person cares about, read from their words or added ready-made, checked by code
+
+/** What a topic follows, reads, searches, and when it comes. Code checks every part of it before it's kept. */
+export type TopicReading = {
+  title: string
+  question: string
+  /** Symbols, or "@held" (every stock held) or "@all" (held and watched) */
+  follows: string[]
+  why: string
+  /** saved, filings, headlines, web */
+  sources: string[]
+  /** Saved figures and events: TOPIC_FACTS */
+  facts: string[]
+  filingTerms: string[]
+  searchTerms: string[]
+  importantIf: string[]
+  ignore: string[]
+  every: 'week' | 'month'
+  /** "mon" to "fri" */
+  day: string
+  ownEmail: boolean
+}
+
+export type TopicStock = { symbol: string, name: string, owned: boolean }
+
+export type Topic = {
+  id: number
+  state: 'draft' | 'on' | 'paused'
+  /** you, or empty: 8 runs in a row found nothing new */
+  pausedReason: string | null
+  /** What the person typed; "" for a ready-made topic */
+  words: string
+  readyMade: string | null
+  reading: TopicReading
+  /** The reading in plain words, a line each */
+  plain: string[]
+  /** What code left out of the reading, and why */
+  leftOut: string[]
+  stocks: TopicStock[]
+  lastRunAt: string | null
+  /** "Jan 15: 2 new" */
+  lastRun: string | null
+  lastRunId: string | null
+  nextRunAt: string | null
+  /** This month, New York time, its readings and previews included */
+  monthCost: number
+  emptyRuns: number
+  /** "4 runs in a row found nothing new. Pause it?" */
+  suggestion: string | null
+  /** Stocks it follows that are no longer held or watched */
+  stale: string[]
+  /** Its last runs, newest first */
+  runs: PastBriefing[]
+}
+
+export type ReadyTopic = { key: string, title: string, what: string, when: string, web: boolean, added: boolean }
+
+export type BriefingTopics = {
+  topics: Topic[]
+  readyMade: ReadyTopic[]
+  /** The assistant can read a topic in the person's words; when it can't, cantRead says why */
+  canRead: boolean
+  cantRead: string | null
+  /** The site searches the web at all */
+  webSearch: boolean
+  /** What topics cost this month: part of the same monthly limit as the digest's writing */
+  monthCost: number
+  mostTopics: number
+  mostWords: number
+  /** Briefings are on, so a started topic runs */
+  briefingsOn: boolean
+  /** The address is confirmed, so a topic with its own email can be emailed */
+  canEmail: boolean
+}
+
+/** Only what changed is sent. A list can only lose items; to add, the topic is read again from the person's words. */
+export type TopicChange = { id: number } & Partial<Pick<TopicReading, 'title' | 'follows' | 'sources' | 'facts' | 'filingTerms' | 'searchTerms'
+  | 'every' | 'day' | 'ownEmail'>>
+
+/** One item of a topic's update. The text was checked against its facts or passage; the source, date and link are code's. */
+export type TopicItem = {
+  number: number
+  /** new, changed, or same: an open thread that hasn't moved */
+  mark: 'new' | 'changed' | 'same'
+  kind: 'fact' | 'filing' | 'headline' | 'web' | 'thread'
+  text: string
+  /** Words copied from a filing, headline or web page: untrusted, shown in quotes as text */
+  quote: string | null
+  source: string
+  url: string | null
+  date: string
+  symbol: string | null
+}
+
+export type TopicRun = {
+  topicId: number
+  title: string
+  question: string
+  why: string
+  /** "Looked at: saved figures, filings for 2 companies and one web search (3 results, 2 used)." */
+  lookedAt: string
+  covers: string
+  items: TopicItem[]
+  story: string | null
+  storySince: string | null
+  threads: { date: string, text: string }[]
+  preview: boolean
+  forDigest: boolean
+  webUsed: boolean
+  pauseLine: string | null
+  newCount: number
+}
+
+/** A topic's update as a digest carries it */
+export type TopicCarry = { id: string, topicId: number, title: string, newCount: number, date: string, lines: string[], more: number, webUsed: boolean }
+
+export const TOPIC_SOURCES: Record<string, string> = {
+  saved: 'Saved figures',
+  filings: 'Filings',
+  headlines: 'Headlines',
+  web: 'The web',
+}
+
+/** The saved figures and events a topic can read, in a few words */
+export const TOPIC_FACTS: Record<string, string> = {
+  fed: 'The Fed’s decisions',
+  cpi: 'CPI',
+  pce: 'PCE',
+  jobs: 'The jobs report',
+  gdp: 'GDP',
+  treasury10: '10-year yield',
+  treasury2: '2-year yield',
+  claims: 'Jobless claims',
+  mortgage: 'Mortgage rates',
+  oil: 'Oil',
+  gasoline: 'Gasoline',
+  earnings: 'Earnings',
+  insiders: 'Insider purchases',
+  'insider-sales': 'Insider sales',
+  dividends: 'Dividends and splits',
+  congress: 'Congress trades',
+  lobbying: 'Lobbying votes',
+  filings: 'Serious 8-Ks',
+  moves: 'Price moves',
+}
+
+export const TOPIC_EVERY = [
+  { value: 'week', title: 'Every week' },
+  { value: 'month', title: 'Once a month' },
+] as const
+
+export const TOPIC_MARKS: Record<string, string> = { new: 'New', changed: 'Changed', same: 'Still the same' }
+
+/** The topic a run belongs to, from its period */
+export const topicIdOf = (p: Pick<PastBriefing, 'period'>) => Number(p.period.split(':')[0]) || null
+
+/** A web page's or a filing's address, only when it's https */
+export const topicHref = (url: string | null) => url && url.startsWith('https://') ? url : null
+
 export default {
   getSettings: () => elysianClient.getData('/api/GetBriefingSettings'),
   save: (change: SettingsChange) => elysianClient.postData('/api/SaveBriefingSettings', change),
@@ -238,6 +403,18 @@ export default {
   unmute: (section: string, symbol: string) => elysianClient.postData('/api/UnmuteBriefing', { section, symbol }),
   checkStop: (token: string) => elysianClient.postData('/api/CheckBriefingStop', { token }),
   stop: (token: string) => elysianClient.postData('/api/StopBriefings', { token }),
+
+  topics: () => elysianClient.getData('/api/GetBriefingTopics'),
+  /** The assistant reads the words into a draft, checked by code. Up to 45 seconds. */
+  readTopic: (words: string) => elysianClient.postData('/api/ReadBriefingTopic', { words }),
+  addReadyTopic: (key: string) => elysianClient.postData('/api/AddReadyBriefingTopic', { key }),
+  saveTopic: (change: TopicChange) => elysianClient.postData('/api/SaveBriefingTopic', change),
+  startTopic: (id: number) => elysianClient.postData('/api/StartBriefingTopic', { id }),
+  pauseTopic: (id: number, paused: boolean) => elysianClient.postData('/api/PauseBriefingTopic', { id, paused }),
+  /** Returns the topics */
+  deleteTopic: (id: number) => elysianClient.postData('/api/DeleteBriefingTopic', { id }),
+  /** A run now, on the page only. A preview keeps nothing; a run counts. Up to 80 seconds. */
+  runTopic: (id: number, preview: boolean) => elysianClient.postData('/api/RunBriefingTopic', { id, preview }),
 }
 
 export const briefingPath = (id: string, item?: number) => `/markets/briefings/${encodeURIComponent(id)}${item ? `#item-${item}` : ''}`
@@ -280,12 +457,13 @@ export const dayLabel = (date: string) => {
 export const marksLine = (p: Pick<PastBriefing, 'useful' | 'notUseful'>) =>
   p.useful + p.notUseful === 0 ? null : `${p.useful} useful, ${p.notUseful} not`
 
-/** What happened to a past briefing, in words */
-export const pastLine = (p: PastBriefing) => {
+/** What happened to a past briefing, in words. A topic's update says its title when it's known. */
+export const pastLine = (p: PastBriefing, topicTitle?: string | null) => {
   const updates = `${p.items} ${p.items === 1 ? 'update' : 'updates'}`
   const at = p.deliveredAt ? newYorkTime(p.deliveredAt) : null
   if (p.kind === 'preview') return { what: `Seen on the page · ${updates}`, how: at ? `Built ${at}` : 'Built' }
   if (p.kind === 'alert') return alertLine(p, at)
+  if (p.kind === 'topic' || p.kind === 'topic-preview') return topicLine(p, at, topicTitle)
   switch (p.state) {
     case 'sent': return { what: `Digest · ${updates}`, how: `Emailed ${at}` }
     case 'on-page': return { what: `Digest · ${updates}`, how: reasonLine(p.reason) ?? 'On this page' }
@@ -294,6 +472,22 @@ export const pastLine = (p: PastBriefing) => {
     case 'skipped': return { what: p.reason === 'nothing-new' ? 'Nothing new' : 'Not made', how: reasonLine(p.reason) ?? 'Not sent' }
     case 'failed': return { what: 'Couldn’t be made', how: 'Not sent' }
     default: return { what: 'Being made', how: at ? `Due ${at}` : '' }
+  }
+}
+
+/** A topic's update: emailed in its own email, on the page (and in the digest, when it ran for one), or nothing new */
+const topicLine = (p: PastBriefing, at: string | null, title?: string | null) => {
+  const name = title ? `Topic: ${title}` : 'Topic update'
+  const what = p.state === 'skipped' && p.reason === 'nothing-new' ? `${name} · nothing new` : `${name} · ${p.items} new`
+  if (p.kind === 'topic-preview') return { what, how: 'Preview, on the page once' }
+  switch (p.state) {
+    case 'sent': return { what, how: `Emailed ${at}` }
+    case 'unknown': return { what, how: 'The email may not have arrived' }
+    case 'late': return { what, how: 'Not emailed: ready too late' }
+    case 'skipped': return { what, how: p.reason === 'nothing-new' ? 'Nothing to tell' : reasonLine(p.reason) ?? 'Not made' }
+    case 'failed': return { what: name, how: 'Couldn’t be made' }
+    case 'building': return { what: name, how: 'Being made' }
+    default: return { what, how: p.reason === 'page-only' ? 'On this page' : reasonLine(p.reason) ?? 'On this page' }
   }
 }
 

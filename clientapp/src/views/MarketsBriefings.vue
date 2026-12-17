@@ -1,8 +1,8 @@
 <!-- Markets › Briefings (docs/market-briefings-review.md): one email on market mornings about what's new in the stocks
      the person holds and watches, written by code or the assistant, with a page for each; and alerts, an email within the
-     hour about something big in a stock they hold. The settings, the address it goes to, and the past briefings and
-     alerts. Each setting saves by itself. Declared in router/index.ts at /markets/briefings, not under
-     pages/, so it gets the markets layout once. -->
+     hour about something big in a stock they hold; and topics (Phase 5, BriefingTopics), questions they follow. The
+     settings, the address it goes to, and the past briefings, alerts and topic updates. Each setting saves by itself.
+     Declared in router/index.ts at /markets/briefings, not under pages/, so it gets the markets layout once. -->
 <template>
     <MoneyPage title="Briefings" :error="store.error" :loading="!s && !store.error">
         <template #sub>
@@ -76,16 +76,19 @@
                         </div>
                     </section>
 
+                    <BriefingTopics />
+
                     <section class="panel" aria-labelledby="past">
                         <div class="panel-head">
                             <h2 id="past">Past briefings</h2>
                             <span class="dim">Newest first · kept 400 days</span>
                         </div>
-                        <v-btn-toggle v-if="hasAlerts" v-model="pastKind" density="compact" variant="outlined" divided mandatory color="primary"
+                        <v-btn-toggle v-if="hasAlerts || hasTopics" v-model="pastKind" density="compact" variant="outlined" divided mandatory color="primary"
                             aria-label="Which to show" class="align-self-start">
                             <v-btn value="all" class="text-none">All</v-btn>
                             <v-btn value="digest" class="text-none">Digests</v-btn>
-                            <v-btn value="alert" class="text-none">Alerts</v-btn>
+                            <v-btn v-if="hasAlerts" value="alert" class="text-none">Alerts</v-btn>
+                            <v-btn v-if="hasTopics" value="topic" class="text-none">Topics</v-btn>
                         </v-btn-toggle>
                         <div v-if="shownPast.length" class="scroll">
                             <table class="plain">
@@ -96,15 +99,16 @@
                                     <tr v-for="p in shownPast" :key="`${p.kind}:${p.period}`">
                                         <td class="text-no-wrap">{{ dayLabel(p.date) }}</td>
                                         <td>
-                                            <router-link v-if="p.id" :to="briefingPath(p.id)">{{ pastLine(p).what }}</router-link>
-                                            <span v-else>{{ pastLine(p).what }}</span>
+                                            <router-link v-if="p.id" :to="briefingPath(p.id)">{{ pastLine(p, topicTitle(p)).what }}</router-link>
+                                            <span v-else>{{ pastLine(p, topicTitle(p)).what }}</span>
                                         </td>
-                                        <td class="text-muted">{{ pastLine(p).how }}<template v-if="marksLine(p)"> · {{ marksLine(p) }}</template></td>
+                                        <td class="text-muted">{{ pastLine(p, topicTitle(p)).how }}<template v-if="marksLine(p)"> · {{ marksLine(p) }}</template></td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                         <p v-else-if="pastKind === 'alert'" class="dim">No alerts yet.</p>
+                        <p v-else-if="pastKind === 'topic'" class="dim">No topic updates yet.</p>
                         <p v-else class="dim">None yet. Turn briefings on, or see today’s on the page.</p>
                     </section>
                 </div>
@@ -325,12 +329,19 @@
                         </dl>
 
                         <div v-if="s.writingAvailable" class="field">
-                            <span>The assistant’s writing: {{ money(s.monthSpent) }} of your {{ target(s.monthlyLimit) }} limit</span>
+                            <span>The assistant’s writing and topics: {{ money(s.monthSpent) }} of your {{ target(s.monthlyLimit) }} limit</span>
                             <v-progress-linear :model-value="spentPercent" :color="s.limitReached || s.siteLimitReached ? 'warning' : 'primary'" height="6" rounded
                                 :aria-label="`${money(s.monthSpent)} of your ${target(s.monthlyLimit)} monthly limit`" />
-                            <small v-if="s.siteLimitReached">This site’s monthly limit is reached, so digests are written by code until {{ resets }}.</small>
-                            <small v-else-if="s.limitReached">Your limit is reached, so digests are written by code until {{ resets }}. A higher limit starts it again.</small>
-                            <small v-else>At your limit, digests are written by code until the 1st, and the next email says so once.</small>
+                            <small v-if="s.siteLimitReached">
+                                This site’s monthly limit is reached, so digests and topics are written by code, and topics don’t search the web, until {{ resets }}.
+                            </small>
+                            <small v-else-if="s.limitReached">
+                                Your limit is reached, so digests and topics are written by code, and topics don’t search the web, until {{ resets }}. A higher
+                                limit starts it again.
+                            </small>
+                            <small v-else>
+                                At your limit, digests and topics are written by code until the 1st, topics stop searching the web, and the next email says so once.
+                            </small>
                             <v-select :model-value="s.monthlyLimit" :items="limitItems" label="Monthly limit" density="compact" variant="outlined" hide-details
                                 class="time mt-1" :loading="busy('monthlyLimit')" @update:model-value="(v: number) => store.save('monthlyLimit', { monthlyLimit: v })" />
                         </div>
@@ -344,11 +355,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ALERT_KINDS, DAYS, SECTIONS, SEND_TIMES, briefingPath, dayLabel, marksLine, newYorkDay, newYorkTime, pastLine, timeLabel, type SettingsChange } from '@/services/briefings.service'
+import {
+    ALERT_KINDS, DAYS, SECTIONS, SEND_TIMES, type PastBriefing, type SettingsChange, briefingPath, dayLabel, marksLine, newYorkDay, newYorkTime, pastLine,
+    timeLabel, topicIdOf,
+} from '@/services/briefings.service'
 import { money, monthName, target } from '@/composables/budgetFormat'
 import { useBriefingsStore } from '@/store/briefings'
+import { useBriefingTopicsStore } from '@/store/briefingTopics'
 
 const store = useBriefingsStore()
+const topics = useBriefingTopicsStore()
 const router = useRouter()
 const route = useRoute()
 const s = computed(() => store.settings)
@@ -374,10 +390,19 @@ const PER_DAY = [1, 2, 3, 4, 5]
 const quietFromItems = computed(() => (s.value?.quietFromChoices ?? []).map(v => ({ value: v, title: timeLabel(v) })))
 const quietToItems = computed(() => (s.value?.quietToChoices ?? []).map(v => ({ value: v, title: timeLabel(v) })))
 
-/** The past list shows all, digests (with previews), or alerts */
-const pastKind = ref<'all' | 'digest' | 'alert'>('all')
+/** The past list shows all, digests (with previews), alerts, or topic updates */
+const pastKind = ref<'all' | 'digest' | 'alert' | 'topic'>('all')
 const hasAlerts = computed(() => !!s.value?.past.some(p => p.kind === 'alert'))
-const shownPast = computed(() => (s.value?.past ?? []).filter(p => pastKind.value === 'all' || (pastKind.value === 'alert') === (p.kind === 'alert')))
+const hasTopics = computed(() => !!s.value?.past.some(p => p.kind === 'topic'))
+const kindGroup = (p: PastBriefing) => p.kind === 'alert' ? 'alert' : p.kind === 'topic' || p.kind === 'topic-preview' ? 'topic' : 'digest'
+const shownPast = computed(() => (s.value?.past ?? []).filter(p => pastKind.value === 'all' || kindGroup(p) === pastKind.value))
+
+/** A topic update's title, while the topic is still there */
+const topicTitle = (p: PastBriefing) => {
+    if (p.kind !== 'topic' && p.kind !== 'topic-preview') return null
+    const id = topicIdOf(p)
+    return topics.data?.topics.find(x => x.id === id)?.reading.title ?? null
+}
 
 /** Between the open and the close, the day's moves aren't final */
 const duringTheDay = computed(() => !!s.value && s.value.sendAt >= '09:30' && s.value.sendAt < '16:00')

@@ -4,7 +4,9 @@
      Phase 2: each item can be marked Useful or Not useful, and asked about in the drawer, which gets only the
      briefing's id and the item's number. Phase 3: the assistant's summary and short text, as the email had them, shown
      as text above code's facts, which they were checked against. Phase 4: an alert's page, with why it came (or why it
-     was held back) and the person's other alerts that day. -->
+     was held back) and the person's other alerts that day. Phase 5: a topic's update, with each item's source and any
+     words quoted from a filing or web page (as text, in quotes), the story so far and open threads; and a digest's
+     "Your topics". The drawer can't read a topic's items yet, so a topic's page doesn't offer to ask about them. -->
 <template>
     <MoneyPage :title="title" :error="error" :loading="!b && !error && !notFound">
         <template #before>
@@ -29,7 +31,7 @@
                 <p v-for="(n, i) in c!.notes" :key="i" class="text-body-2">{{ n }}</p>
             </div>
 
-            <div v-if="assistant.available" class="d-flex flex-wrap align-center ga-2">
+            <div v-if="assistant.available && !run" class="d-flex flex-wrap align-center ga-2">
                 <v-btn variant="tonal" color="primary" size="small" class="text-none" prepend-icon="mdi-star-four-points-outline" @click="askAboutBriefing">
                     Ask about this briefing
                 </v-btn>
@@ -44,6 +46,63 @@
 
             <p v-if="c!.nothingNewLine" class="say">{{ c!.nothingNewLine }}</p>
             <p v-if="c!.summary" class="say">{{ c!.summary }}</p>
+
+            <!-- A topic's update: code found each item, and checked the assistant's words and quotes against it -->
+            <template v-if="run">
+                <div class="d-flex flex-column ga-1">
+                    <p v-if="run.why" class="text-body-2">{{ run.why }}</p>
+                    <p v-if="run.lookedAt" class="dim">{{ run.lookedAt }}</p>
+                    <p v-if="run.pauseLine" class="text-body-2">{{ run.pauseLine }}</p>
+                </div>
+                <p v-if="!run.items.length" class="say">Nothing new in this topic{{ run.preview ? ' right now' : '' }}.</p>
+
+                <section v-for="item in run.items" :id="`item-${item.number}`" :key="item.number" class="panel item" :aria-labelledby="`item-${item.number}-head`">
+                    <div class="panel-head">
+                        <h2 :id="`item-${item.number}-head`" class="d-flex align-center ga-3">
+                            <span class="number num">{{ item.number }}</span>
+                            <span class="tag">{{ TOPIC_MARKS[item.mark] ?? item.mark }}</span>
+                            <router-link v-if="item.symbol" :to="stockPath(item.symbol)" class="sym-link">{{ item.symbol }}</router-link>
+                        </h2>
+                        <div v-if="!run.preview" class="d-flex align-center" role="group" :aria-label="`Was item ${item.number} useful?`">
+                            <v-btn
+                                v-for="choice in [true, false]" :key="String(choice)" size="small" variant="text" class="text-none"
+                                :color="marks[item.number] === choice ? 'primary' : undefined"
+                                :prepend-icon="marks[item.number] === choice ? (choice ? 'mdi-thumb-up' : 'mdi-thumb-down') : (choice ? 'mdi-thumb-up-outline' : 'mdi-thumb-down-outline')"
+                                :aria-pressed="marks[item.number] === choice"
+                                :loading="marking?.item === item.number && marking.useful === choice"
+                                :disabled="!!marking && !(marking.item === item.number && marking.useful === choice)"
+                                @click="mark(item.number, choice)"
+                            >{{ choice ? 'Useful' : 'Not useful' }}</v-btn>
+                        </div>
+                    </div>
+                    <p v-if="markError?.item === item.number" class="text-body-2 text-error" role="alert">{{ markError.text }}</p>
+                    <p class="written">{{ item.text }}</p>
+                    <!-- Words copied from the filing or page, checked word for word against it: untrusted text, never HTML -->
+                    <blockquote v-if="item.quote" class="quote text-body-2">“{{ item.quote }}”</blockquote>
+                    <div class="line">
+                        <small>{{ item.source }}</small>
+                    </div>
+                    <a v-if="topicHref(item.url)" :href="topicHref(item.url)!" target="_blank" rel="noopener noreferrer nofollow" class="text-body-2 align-self-start">
+                        {{ item.kind === 'filing' ? 'Read the filing' : 'Open the page' }} ↗
+                    </a>
+                </section>
+
+                <section v-if="run.story" class="panel" aria-labelledby="story">
+                    <div class="panel-head">
+                        <h2 id="story">The story so far</h2>
+                        <span v-if="run.storySince" class="dim">Since {{ dayLabel(run.storySince) }}</span>
+                    </div>
+                    <p>{{ run.story }}</p>
+                </section>
+
+                <section v-if="run.threads.length" class="panel" aria-labelledby="threads">
+                    <div class="panel-head"><h2 id="threads">Open threads</h2></div>
+                    <div v-for="(x, i) in run.threads" :key="i" class="ln">
+                        <span>{{ x.text }}</span>
+                        <span class="text-muted text-no-wrap">{{ dayLabel(x.date) }}</span>
+                    </div>
+                </section>
+            </template>
 
             <template v-for="item in c!.items" :key="item.number">
                 <p v-if="b.emailed && item.number === c!.emailCount + 1" class="dim only-here">On this page only: the email had the first {{ c!.emailCount }}.</p>
@@ -160,6 +219,19 @@
                 </section>
             </template>
 
+            <!-- A digest's topic updates, each carried once, linking to its own page -->
+            <section v-if="c!.topicUpdates?.length" class="panel" aria-labelledby="your-topics">
+                <div class="panel-head"><h2 id="your-topics">Your topics</h2></div>
+                <div v-for="u in c!.topicUpdates" :key="u.id" class="d-flex flex-column ga-1 carry">
+                    <router-link :to="briefingPath(u.id)" class="font-weight-bold">{{ u.title }} · {{ u.newCount }} new</router-link>
+                    <ul class="d-flex flex-column ga-1 text-body-2">
+                        <li v-for="(l, i) in u.lines" :key="i">{{ l }}</li>
+                    </ul>
+                    <small v-if="u.more" class="dim">And {{ u.more }} more on its page.</small>
+                    <small v-if="u.webUsed" class="dim">Some of it came from a web search. Web pages aren’t official sources the way filings are.</small>
+                </div>
+            </section>
+
             <!-- Kept conversations asked from this briefing ("Keep my history" on) -->
             <section v-if="b.questions.length" class="panel" aria-labelledby="asked">
                 <div class="panel-head"><h2 id="asked">Your questions about this</h2></div>
@@ -200,6 +272,9 @@
                     <strong>Not checked:</strong> {{ c!.notChecked.join('; ') }}. That isn’t the same as nothing found.
                 </p>
                 <p v-if="c!.why" class="text-body-2">{{ c!.why }}</p>
+                <p v-if="run?.webUsed" class="text-body-2">
+                    Some of this came from a web search. Web pages aren’t official sources the way filings are; what’s quoted is as the page had it.
+                </p>
                 <p v-if="writingLine" class="dim">{{ writingLine }}</p>
                 <p v-if="c!.sources.length" class="dim">Sources: {{ andList(c!.sources) }}.</p>
                 <p class="dim">Moves and news are matched by date only. Nothing here says why a price moved. Facts, not advice.</p>
@@ -215,7 +290,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { money, moveClass, signedPercent } from '@/composables/budgetFormat'
-import service, { type BriefingItem, type BriefingMark, type BriefingPage, briefingPath, dayLabel, headlineHref, newYorkDay, newYorkTime, pastLine, safeHref } from '@/services/briefings.service'
+import service, {
+  TOPIC_MARKS, type BriefingItem, type BriefingMark, type BriefingPage, briefingPath, dayLabel, headlineHref, newYorkDay, newYorkTime, pastLine, safeHref,
+  topicHref,
+} from '@/services/briefings.service'
 import { stockPath } from '@/services/investments.service'
 import { type BriefingFocus, useAssistantStore } from '@/store/assistant'
 import { messageOf } from '@/store/briefings'
@@ -226,11 +304,14 @@ const assistant = useAssistantStore()
 
 const b = ref<BriefingPage | null>(null)
 const c = computed(() => b.value?.content ?? null)
+/** A topic's update (Phase 5); null for a digest or an alert */
+const run = computed(() => c.value?.topic ?? null)
 const error = ref<string | null>(null)
 const notFound = ref(false)
 
 const title = computed(() => {
   if (!c.value) return 'Market briefing'
+  if (run.value) return b.value!.kind === 'topic-preview' ? `Preview: ${run.value.title}` : `${run.value.title}, ${dayLabel(c.value.date)}`
   if (b.value!.kind === 'alert') return `Alert, ${dayLabel(c.value.date)}`
   return b.value!.kind === 'preview' ? `Today’s briefing, ${dayLabel(c.value.date)}` : `Market briefing, ${dayLabel(c.value.date)}`
 })
@@ -240,6 +321,16 @@ const when = (iso: string) => `${newYorkTime(iso)} ET`
 const subLine = computed(() => {
   const page = b.value!
   const content = page.content
+  if (content.topic) {
+    const how = content.topic.preview
+      ? `A preview made ${when(content.builtAt)}, on this page only. Nothing it found was kept, and it wasn’t emailed.`
+      : page.state === 'sent' && page.deliveredAt ? `Emailed ${when(page.deliveredAt)}.`
+      : page.state === 'unknown' ? 'The email may not have arrived.'
+      : page.state === 'skipped' && page.reason === 'nothing-new' ? 'Nothing new, so nothing was sent.'
+      : content.topic.forDigest ? 'In your digest, and on this page.'
+      : 'On this page.'
+    return [how, content.topic.covers].filter(Boolean).join(' ')
+  }
   if (page.kind === 'alert') {
     const sent = page.state === 'sent' && page.deliveredAt ? `Emailed ${when(page.deliveredAt)}.`
       : page.state === 'unknown' ? 'The email may not have arrived.'
@@ -263,15 +354,18 @@ const writingLine = computed(() => {
   const content = c.value
   if (!content) return null
   if (content.writtenBy === 'assistant') {
-    return 'The assistant wrote the short text from the facts code found, and code checked every number and date in it against them. The facts are under each item.'
+    return content.topic
+      ? 'The assistant wrote this update from what code found, and code checked every number, date and quote in it against the sources.'
+      : 'The assistant wrote the short text from the facts code found, and code checked every number and date in it against them. The facts are under each item.'
   }
+  const what = content.topic ? 'this update' : 'this briefing'
   switch (content.writingNote) {
-    case 'limit': return 'Code wrote this briefing: your monthly limit for the assistant’s writing was reached.'
-    case 'site-limit': return 'Code wrote this briefing: this site’s monthly limit for the assistant’s writing was reached.'
-    case 'checks': return 'Code wrote this briefing: the assistant’s version didn’t pass code’s checks, so it wasn’t used.'
-    case 'refused': return 'Code wrote this briefing: the assistant didn’t write one.'
-    case 'time': return 'Code wrote this briefing: the assistant’s version wasn’t ready in time.'
-    case 'error': return 'Code wrote this briefing: the assistant couldn’t be reached.'
+    case 'limit': return `Code wrote ${what}: your monthly limit for the assistant’s writing was reached.`
+    case 'site-limit': return `Code wrote ${what}: this site’s monthly limit for the assistant’s writing was reached.`
+    case 'checks': return `Code wrote ${what}: the assistant’s version didn’t pass code’s checks, so it wasn’t used.`
+    case 'refused': return `Code wrote ${what}: the assistant didn’t write one.`
+    case 'time': return `Code wrote ${what}: the assistant’s version wasn’t ready in time.`
+    case 'error': return `Code wrote ${what}: the assistant couldn’t be reached.`
     default: return null
   }
 })
@@ -415,6 +509,24 @@ watch(() => props.id, load, { immediate: true })
 
 .head-left {
     gap: 4px 12px;
+}
+
+/* Words quoted from a filing or a web page, as the source had them */
+.quote {
+    margin: 0;
+    padding: 2px 0 2px 12px;
+    border-left: 2px solid rgb(var(--v-theme-border));
+    color: rgb(var(--v-theme-subtle));
+    max-width: 68ch;
+}
+
+.carry {
+    padding: 10px 0;
+    border-top: 1px solid rgb(var(--v-theme-border));
+}
+
+.panel-head + .carry {
+    border-top: 0;
 }
 
 /* A kept question's title, as long as it is, wrapping like text */
