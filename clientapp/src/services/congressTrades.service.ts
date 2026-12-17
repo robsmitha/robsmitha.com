@@ -75,6 +75,12 @@ export type TradeGroup = { member: TradeMember, disclosureDate: string, trades: 
 
 export type TradeList = { groups: TradeGroup[], more: boolean, page: number }
 
+/** One trade and who made it. filingTrades counts the member's trades disclosed that day, whatever the filters */
+export type TradeRow = { member: TradeMember, trade: Trade, filingTrades: number }
+
+/** A page of the trades table: one row per trade, and how many match */
+export type TradeRows = { licensed: boolean, rows: TradeRow[], total: number, page: number, pageSize: number, more: boolean }
+
 export type AsOf = {
   trades: string | null
   members: string | null
@@ -129,29 +135,98 @@ export type CongressMember = {
   asOf: AsOf
 }
 
-export type CongressReview = {
-  members: { slug: string, name: string, chamber: Chamber, state: string, district: number | null, trades: number, candidates: TradeMember[] }[]
-  clients: { ticker: string, company: string, clientName: string, records: number, status: 'suggested' | 'approved' | 'rejected' }[]
-  billChecks: { client: string, period: string, billWritten: string, titleWritten: string | null, actualTitle: string | null, check: string }[]
+/** A member a name could mean: their seat when the name last traded, and the years they've served */
+export type ReviewCandidate = TradeMember & { firstYear: number | null, lastYear: number | null }
+
+export type ReviewMember = {
+  slug: string
+  name: string
+  chamber: Chamber
+  state: string
+  district: number | null
+  trades: number
+  candidates: ReviewCandidate[]
+  firstTraded: string | null
+  lastTraded: string | null
 }
 
-export type TradeFilter = { chamber: Chamber | null, type: 'purchase' | 'sale' | null, page: number }
+export type ReviewClient = {
+  ticker: string
+  company: string
+  clientName: string
+  /** LDA client records with this name: one per lobbying firm */
+  records: number
+  status: 'suggested' | 'approved' | 'rejected'
+  /** The company's own name once "Inc." and the like are set aside */
+  exact: boolean
+  held: boolean
+  watching: boolean
+  /** Members' trades in the company: what the choice decides links for */
+  trades: number
+  decidedAt: string | null
+}
+
+export type CongressReview = {
+  members: ReviewMember[]
+  clients: ReviewClient[]
+  billChecks: { client: string, period: string, billWritten: string, titleWritten: string | null, actualTitle: string | null, check: string }[]
+  /** Names the person decided: the member chosen, or null for "not a member of Congress" */
+  decidedMembers: { slug: string, name: string, trades: number, chosen: ReviewCandidate | null, decidedAt: string }[]
+}
+
+/** One filing: a name as the filings give it and the day it disclosed */
+export type FilingRef = { slug: string, name: string, on: string }
+
+export type TradeFilter = {
+  chamber: Chamber | null
+  type: 'purchase' | 'sale' | null
+  /** A ticker, or words of a member's or a company's name */
+  search: string
+  /** Disclosed in the last this many days, or null for all saved */
+  days: 30 | 90 | 365 | null
+  mine: boolean
+  linked: boolean
+  filing: FilingRef | null
+  page: number
+  size: 10 | 25 | 50
+}
+
+/** yyyy-mm-dd, this many days before the browser's today */
+const daysAgo = (days: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() - days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const query = (f: TradeFilter) => {
-  const q = new URLSearchParams({ page: String(f.page) })
+  const q = new URLSearchParams({ page: String(f.page), size: String(f.size) })
   if (f.chamber) q.set('chamber', f.chamber)
   if (f.type) q.set('type', f.type)
+  if (f.search.trim()) q.set('q', f.search.trim())
+  if (f.days && !f.filing) q.set('since', daysAgo(f.days))
+  if (f.mine) q.set('mine', 'true')
+  if (f.linked) q.set('linked', 'true')
+  if (f.filing) {
+    q.set('slug', f.filing.slug)
+    q.set('on', f.filing.on)
+  }
   return q.toString()
 }
+
+export type ClientChoice = { ticker: string, clientName: string, approve: boolean }
 
 export default {
   getPage: () => elysianClient.getData('/api/GetCongressTrades'),
   list: (f: TradeFilter) => elysianClient.getData(`/api/ListCongressTrades?${query(f)}`),
   getMember: (bioguide: string) => elysianClient.getData(`/api/GetCongressMember?bioguide=${encodeURIComponent(bioguide)}`),
   getReview: () => elysianClient.getData('/api/GetCongressTradesReview'),
-  saveMemberMatch: (slug: string, bioguide: string | null) => elysianClient.postData('/api/SaveCongressMemberMatch', { slug, bioguide }),
-  saveClientMatch: (ticker: string, clientName: string, approve: boolean) =>
-    elysianClient.postData('/api/SaveLobbyingClientMatch', { ticker, clientName, approve }),
+  /** Which member a name is, null for "not a member of Congress", or (reopen) the choice taken back */
+  saveMemberMatch: (slug: string, bioguide: string | null, reopen = false) =>
+    elysianClient.postData('/api/SaveCongressMemberMatch', { slug, bioguide, reopen }),
+  saveClientMatch: (ticker: string, clientName: string, approve: boolean, reopen = false) =>
+    elysianClient.postData('/api/SaveLobbyingClientMatch', { ticker, clientName, approve, reopen }),
+  /** Several names at once, exactly as the person confirmed them: all are saved or none */
+  saveClientMatches: (choices: ClientChoice[]) => elysianClient.postData('/api/SaveLobbyingClientMatches', { choices }),
 }
 
 export const memberPath = (bioguide: string) => `/markets/congress/members/${encodeURIComponent(bioguide)}`
