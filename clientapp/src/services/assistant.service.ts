@@ -5,7 +5,8 @@ import { localToday } from '@/services/budget.service'
 export type AssistantStatus = 'answered' | 'needs_clarification' | 'no_data' | 'out_of_scope' | 'fallback' | 'unavailable'
 
 /** provider and asOf: where a market figure came from and when (finnhub, massive, sec, fred, bank); set by the server */
-export type AssistantHighlight = { label: string, value: string, provider?: string | null, asOf?: string | null }
+/** briefing: the date (yyyy-mm-dd) of the briefing the figure is from, as it said it; null for a figure from now */
+export type AssistantHighlight = { label: string, value: string, provider?: string | null, asOf?: string | null, briefing?: string | null }
 /** An outside page an answer used: a filing on sec.gov, a page on an allowed site, or a headline's own link */
 export type AssistantSource = { label: string, url: string, site?: string | null }
 /**
@@ -111,6 +112,9 @@ export type AssistantAsk = {
   /** On a stock's page, its symbol; on a member's page, their Bioguide id */
   symbol?: string | null
   bioguide?: string | null
+  /** On a briefing's page, its id, and the item asked about. Only ids: the server reads the briefing itself. */
+  briefing?: string | null
+  item?: number | null
 }
 
 export default {

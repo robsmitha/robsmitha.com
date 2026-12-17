@@ -11,6 +11,8 @@ import assistantService, {
 } from '@/services/assistant.service'
 import { useTransactionsStore } from '@/store/transactions'
 import { useBudgetStore } from '@/store/budget'
+import { useInvestmentsStore } from '@/store/investments'
+import { useBriefingsStore } from '@/store/briefings'
 import historyService, { type ConversationSummary } from '@/services/history.service'
 
 export type AssistantMessage =
@@ -21,6 +23,9 @@ export type AssistantMessage =
 
 /** A line under a proposal card: it changed since, it expired, or the button didn't work */
 export type ActionNote = { kind: 'info' | 'error', text: string }
+
+/** On a briefing's page, what's being asked about: one item (its number and heading), or the whole briefing (item null) */
+export type BriefingFocus = { briefing: string, item: number | null, heading: string | null }
 
 type State = {
   open: boolean
@@ -38,8 +43,13 @@ type State = {
   conversationId: string | null
   /** Kept conversations, newest first, once they've been asked for */
   conversations: ConversationSummary[] | null
-  /** A question a page asked for ("Ask about this"): the drawer sends it with the page it's on */
-  pending: string | null
+  /**
+   * A question a page asked for, for the drawer: "Ask about this" puts it in the box and waits (send false); a starter
+   * question is asked at once (send true). Either goes with the page it's on.
+   */
+  pending: { text: string, send: boolean } | null
+  /** On a briefing's page, the item "Ask about this" was tapped on, or the whole briefing */
+  briefingFocus: BriefingFocus | null
 }
 
 /** Earlier exchanges sent with each question: enough for "and last month?", small enough to stay cheap */
@@ -63,6 +73,7 @@ export const useAssistantStore = defineStore('assistant', {
     conversationId: null,
     conversations: null,
     pending: null,
+    briefingFocus: null,
   }),
   getters: {
     remaining: (state) => state.usage?.remainingToday ?? null,
@@ -84,10 +95,24 @@ export const useAssistantStore = defineStore('assistant', {
       this.open = open ?? !this.open
     },
 
-    /** Opens the drawer with a question from the page, sent as if typed there */
-    askAbout (question: string) {
-      this.pending = question
+    /** "Ask about this": opens the drawer with the question in the box, for the person to send or change */
+    askAbout (question: string, focus?: BriefingFocus) {
+      if (focus) this.briefingFocus = focus
+      this.pending = { text: question, send: false }
       this.open = true
+    },
+
+    /** A starter question: opens the drawer and asks it now, as if typed there */
+    askNow (question: string, focus?: BriefingFocus) {
+      if (focus) this.briefingFocus = focus
+      this.pending = { text: question, send: true }
+      this.open = true
+    },
+
+    /** An earlier conversation, opened in the drawer from a page's link */
+    async showConversation (conversationId: string) {
+      this.open = true
+      await this.openConversation(conversationId)
     },
 
     newConversation () {
@@ -185,6 +210,10 @@ export const useAssistantStore = defineStore('assistant', {
       if (refresh.includes('categories') && transactions.categories.length) work.push(transactions.fetchCategories())
       if (refresh.includes('rules') && transactions.rules.length) work.push(transactions.fetchRules())
       if (refresh.includes('budget') && budget.data) work.push(budget.fetchMonth())
+      const investments = useInvestmentsStore()
+      if (refresh.includes('watch') && investments.data) work.push(investments.fetch())
+      const briefings = useBriefingsStore()
+      if (refresh.includes('briefings') && briefings.settings) work.push(briefings.load())
       await Promise.all(work)
     },
 
@@ -201,14 +230,18 @@ export const useAssistantStore = defineStore('assistant', {
       return turns.slice(-HistoryExchanges * 2)
     },
 
-    /** about: on a stock's or a member's page, which one */
-    async ask (question: string, page: string | null, pageMonth: string | null, about: { symbol?: string | null, bioguide?: string | null } = {}) {
+    /** about: on a stock's or a member's page, which one; on a briefing's page, its id and the item asked about */
+    async ask (question: string, page: string | null, pageMonth: string | null,
+      about: { symbol?: string | null, bioguide?: string | null, briefing?: string | null, item?: number | null } = {}) {
       const text = question.trim()
       if (!text || this.sending) return
       const history = this.history()
       this.messages.push({ id: nextId++, role: 'user', text })
       this.sending = true
-      const response = await assistantService.ask({ question: text, history, page, pageMonth, conversationId: this.conversationId, symbol: about.symbol ?? null, bioguide: about.bioguide ?? null })
+      const response = await assistantService.ask({
+        question: text, history, page, pageMonth, conversationId: this.conversationId,
+        symbol: about.symbol ?? null, bioguide: about.bioguide ?? null, briefing: about.briefing ?? null, item: about.briefing ? about.item ?? null : null,
+      })
       this.sending = false
 
       if (response.success && typeof response.data?.answer === 'string') {

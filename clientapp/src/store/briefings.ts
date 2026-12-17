@@ -17,6 +17,13 @@ export const messageOf = (response: Response, fallback: string) => {
 
 const isSettings = (data: any): data is BriefingSettings => typeof data?.available === 'boolean' && Array.isArray(data?.past)
 
+/** A host from before Phase 2 sends no marks or mutes: the page shows without them */
+const complete = (s: BriefingSettings): BriefingSettings => ({
+  ...s,
+  mutes: s.mutes ?? [],
+  past: s.past.map(p => ({ ...p, useful: p.useful ?? 0, notUseful: p.notUseful ?? 0 })),
+})
+
 // Saves wait for the one before, so the last answer has every change in it
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -33,6 +40,9 @@ export const useBriefingsStore = defineStore('briefings', {
     codeError: null as string | null,
     previewing: false,
     previewError: null as string | null,
+    /** The left-out section being told about again ("section:SYMBOL"), so only its button spins */
+    unmuting: null as string | null,
+    muteError: null as string | null,
   }),
   actions: {
     async load () {
@@ -42,7 +52,7 @@ export const useBriefingsStore = defineStore('briefings', {
         return
       }
       this.error = null
-      this.settings = response.data
+      this.settings = complete(response.data)
     },
 
     /** Shows the change at once, then saves only what changed */
@@ -72,7 +82,7 @@ export const useBriefingsStore = defineStore('briefings', {
           return false
         }
         // The last save's answer has every change in it
-        if (this.pending === 0) this.settings = response.data
+        if (this.pending === 0) this.settings = complete(response.data)
         return true
       }
       const done = queue.then(run, run)
@@ -90,7 +100,7 @@ export const useBriefingsStore = defineStore('briefings', {
         this.codeError = messageOf(response, 'The code wasn’t sent. Try again in a moment.')
         return
       }
-      this.settings = response.data
+      this.settings = complete(response.data)
     },
 
     async confirm (code: string) {
@@ -103,8 +113,22 @@ export const useBriefingsStore = defineStore('briefings', {
         this.codeError = messageOf(response, 'That code wasn’t checked. Try again in a moment.')
         return false
       }
-      this.settings = response.data
+      this.settings = complete(response.data)
       return true
+    },
+
+    /** Tells about a section for a stock again, after it was left out from the drawer */
+    async unmute (section: string, symbol: string) {
+      if (this.unmuting) return
+      this.unmuting = `${section}:${symbol}`
+      this.muteError = null
+      const response = await service.unmute(section, symbol)
+      this.unmuting = null
+      if (!response.success || !isSettings(response.data)) {
+        this.muteError = messageOf(response, 'That wasn’t changed. Try again in a moment.')
+        return
+      }
+      this.settings = complete(response.data)
     },
 
     /** Today's briefing built now, on its page only; it's added to the list */
@@ -118,7 +142,7 @@ export const useBriefingsStore = defineStore('briefings', {
         this.previewError = messageOf(response, 'Today’s briefing couldn’t be made. Try again in a moment.')
         return null
       }
-      const made = response.data as PastBriefing
+      const made = { ...response.data, useful: response.data.useful ?? 0, notUseful: response.data.notUseful ?? 0 } as PastBriefing
       if (this.settings) this.settings = { ...this.settings, past: [made, ...this.settings.past] }
       return made
     },

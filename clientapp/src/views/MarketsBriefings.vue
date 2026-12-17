@@ -92,7 +92,7 @@
                                             <router-link v-if="p.id" :to="briefingPath(p.id)">{{ pastLine(p).what }}</router-link>
                                             <span v-else>{{ pastLine(p).what }}</span>
                                         </td>
-                                        <td class="text-muted">{{ pastLine(p).how }}</td>
+                                        <td class="text-muted">{{ pastLine(p).how }}<template v-if="marksLine(p)"> · {{ marksLine(p) }}</template></td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -209,6 +209,28 @@
                         </div>
                     </section>
 
+                    <!-- Sections left out for one stock: proposed in the drawer, confirmed by the person, and put back here -->
+                    <section class="panel" aria-labelledby="left-out">
+                        <div class="panel-head">
+                            <h2 id="left-out">Left out</h2>
+                        </div>
+                        <template v-if="s.mutes.length">
+                            <div v-for="m in s.mutes" :key="`${m.section}:${m.symbol}`" class="ln">
+                                <div>
+                                    <span>{{ capital(m.words) }}</span>
+                                    <small>Since {{ newYorkDay(m.createdAt) }}. A correction to something you were told still comes.</small>
+                                </div>
+                                <v-btn variant="text" :ripple="false" class="link text-none flex-shrink-0"
+                                    :loading="store.unmuting === `${m.section}:${m.symbol}`" :disabled="!!store.unmuting"
+                                    @click="store.unmute(m.section, m.symbol)">Tell me again</v-btn>
+                            </div>
+                        </template>
+                        <p v-else class="dim">
+                            Nothing is left out. To stop hearing about one kind of news for a stock, ask the assistant from a briefing, and confirm it.
+                        </p>
+                        <p v-if="store.muteError" class="text-body-2 text-error" role="alert">{{ store.muteError }}</p>
+                    </section>
+
                     <section class="panel" aria-labelledby="month">
                         <div class="panel-head">
                             <h2 id="month">This month</h2>
@@ -233,7 +255,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { DAYS, SECTIONS, SEND_TIMES, briefingPath, dayLabel, newYorkDay, newYorkTime, pastLine, timeLabel, type SettingsChange } from '@/services/briefings.service'
+import { DAYS, SECTIONS, SEND_TIMES, briefingPath, dayLabel, marksLine, newYorkDay, newYorkTime, pastLine, timeLabel, type SettingsChange } from '@/services/briefings.service'
 import { useBriefingsStore } from '@/store/briefings'
 
 const store = useBriefingsStore()
@@ -243,6 +265,8 @@ const code = ref('')
 
 /** The color of a box's moving line, or false when it's saved */
 const busy = (key: string) => store.saving.includes(key) && 'primary'
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** A pause shows as off; turning them on clears it */
 const switchedOn = computed(() => !!s.value?.on && (!s.value.pausedReason || store.saving.includes('on')))

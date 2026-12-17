@@ -100,6 +100,16 @@
             </div>
 
             <form class="composer px-4 pt-3 pb-4" @submit.prevent="send(draft)">
+                <!-- On a briefing's page: what the question is about. The server reads the briefing; only its id and the item go. -->
+                <div v-if="briefingHere" class="d-flex align-center mb-2 min-width-0">
+                    <v-chip
+                        size="small" variant="tonal" color="primary" prepend-icon="mdi-newspaper-variant-outline" class="about"
+                        :closable="focusItem != null" close-label="Ask about the whole briefing"
+                        @click:close="store.briefingFocus = { briefing: briefingHere, item: null, heading: null }"
+                    >
+                        <span class="text-truncate">{{ focusItem != null ? `About item ${focusItem.item}${focusItem.heading ? `, ${focusItem.heading}` : ''}` : 'About this briefing' }}</span>
+                    </v-chip>
+                </div>
                 <v-textarea
                     ref="input"
                     v-model="draft"
@@ -165,9 +175,12 @@ async function openConversation (id: string) {
     showHistory.value = false
 }
 
+// A conversation opened from a page's link, or a first answer while the list was open: show it
+watch(() => store.conversationId, id => { if (id) showHistory.value = false })
+
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const scroller = ref<HTMLElement | null>(null)
-const input = ref<{ focus: () => void } | null>(null)
+const input = ref<{ focus: () => void, $el?: HTMLElement } | null>(null)
 
 const suggestions = [
     { title: 'Payday', questions: ['What do I pay this payday?', 'Will checking run low before my next paycheck?', 'What was left over last month?'] },
@@ -195,6 +208,9 @@ const congressSuggestions = computed(() => {
 })
 
 const marketSuggestions = computed(() => [
+    ...(briefingHere.value
+        ? [{ title: 'This briefing', questions: ['What has changed since this briefing?', 'How have my holdings done since this briefing?', 'What’s coming up this week?'] }]
+        : []),
     ...congressSuggestions.value,
     ...(stockSymbol.value
         ? [{ title: stockSymbol.value, questions: [`How has ${stockSymbol.value} done this year against SPY?`, `When does ${stockSymbol.value} report next?`, `What has ${stockSymbol.value} filed lately?`, `What do analysts say about ${stockSymbol.value}?`] }]
@@ -212,14 +228,34 @@ watch(() => auth.signedIn, signedIn => { if (signedIn) store.fetchUsage() }, { i
 /** Pages that tell the assistant what you were looking at */
 const Pages = ['payday', 'budget', 'transactions', 'debt', 'months', 'goals', 'plan']
 /** Markets' pages, by their path after /markets, as the assistant knows them */
-const MarketPages: Record<string, string> = { '': 'markets', watch: 'markets-watch', news: 'markets-news', calendar: 'markets-calendar', congress: 'markets-congress' }
+const MarketPages: Record<string, string> = {
+    '': 'markets', watch: 'markets-watch', news: 'markets-news', calendar: 'markets-calendar', congress: 'markets-congress', briefings: 'markets-briefings',
+}
 
 const onMarkets = computed(() => route.path.split('/')[1] === 'markets')
 
-function pageContext (): { page: string | null, month: string | null, symbol?: string | null, bioguide?: string | null } {
+/** On a briefing's page (/markets/briefings/:id), its id */
+const briefingHere = computed(() => {
+    const [first, id] = marketPath.value
+    return onMarkets.value && first === 'briefings' && id && /^[A-Za-z0-9_-]{22}$/.test(id) ? id : null
+})
+
+/** The item "Ask about this" was tapped on, when it's on this briefing */
+const focusItem = computed(() => {
+    const f = store.briefingFocus
+    return f && f.briefing === briefingHere.value && f.item != null ? f : null
+})
+
+// Another page: the next question isn't about that item any more
+watch(briefingHere, (now, before) => { if (now !== before) store.briefingFocus = null })
+
+type PageContext = { page: string | null, month: string | null, symbol?: string | null, bioguide?: string | null, briefing?: string | null, item?: number | null }
+
+function pageContext (): PageContext {
     if (onMarkets.value) {
         const [first, second, id] = marketPath.value
         if (first === 'stocks') return { page: 'markets-stock', month: null, symbol: stockSymbol.value }
+        if (briefingHere.value) return { page: 'markets-briefing', month: null, briefing: briefingHere.value, item: focusItem.value?.item ?? null }
         if (first === 'congress' && second === 'members') return { page: 'markets-member', month: null, bioguide: id && /^[A-Z]\d{6}$/.test(id) ? id : null }
         return { page: MarketPages[first ?? ''] ?? 'markets', month: null }
     }
@@ -228,20 +264,33 @@ function pageContext (): { page: string | null, month: string | null, symbol?: s
     return Pages.includes(page) ? { page, month } : { page: null, month: null }
 }
 
-/** A question a page asked for: sent with this page's context, or left in the box while another is on its way */
-watch(() => store.pending, question => {
-    if (!question) return
+/**
+ * A question a page asked for. A starter is sent with this page's context; "Ask about this" puts the question in the box
+ * and waits for the person to send or change it (as does a starter while another question is on its way).
+ */
+watch(() => store.pending, pending => {
+    if (!pending) return
     store.pending = null
-    if (store.sending || store.outOfQuestions) draft.value = question
-    else send(question)
+    showHistory.value = false
+    if (pending.send && !store.sending && !store.outOfQuestions) {
+        send(pending.text)
+        return
+    }
+    draft.value = pending.text
+    nextTick(() => {
+        input.value?.focus()
+        // The cursor at the end, ready to send or to add to
+        const box = input.value?.$el?.querySelector('textarea')
+        box?.setSelectionRange(box.value.length, box.value.length)
+    })
 })
 
 async function send (question: string) {
     const text = question.trim()
     if (!text || store.sending || store.outOfQuestions) return
     draft.value = ''
-    const { page, month, symbol, bioguide } = pageContext()
-    await store.ask(text, page, month, { symbol, bioguide })
+    const { page, month, symbol, bioguide, briefing, item } = pageContext()
+    await store.ask(text, page, month, { symbol, bioguide, briefing, item })
 }
 
 /** Links close the drawer on a phone, where it covers the page */
@@ -282,6 +331,10 @@ watch(() => store.open, open => { if (open) nextTick(() => input.value?.focus())
 
 .min-width-0 {
     min-width: 0;
+}
+
+.about {
+    max-width: 100%;
 }
 
 .body {

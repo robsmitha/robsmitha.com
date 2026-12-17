@@ -37,6 +37,18 @@ export type PastBriefing = {
   items: number
   deliveredAt: string | null
   builtAt: string | null
+  /** Items marked Useful, and Not useful */
+  useful: number
+  notUseful: number
+}
+
+/** A section left out of the briefings for one stock, from a proposal confirmed in the drawer */
+export type BriefingMute = {
+  section: string
+  symbol: string
+  /** "ACME's price moves and 52-week highs and lows" */
+  words: string
+  createdAt: string
 }
 
 export type BriefingSettings = {
@@ -72,6 +84,8 @@ export type BriefingSettings = {
   checkedAt: string | null
   pausedReason: string | null
   past: PastBriefing[]
+  /** Newest first */
+  mutes: BriefingMute[]
   monthBriefings: number
   monthEmailed: number
 }
@@ -141,7 +155,16 @@ export type BriefingPage = {
   content: BriefingContent
   corrections: { itemNumber: number, correctedAt: string, was: string, now: string }[]
   now: { at: string | null, prices: { symbol: string, price: number, dayChangePercent: number | null, worth: number | null }[] } | null
+  /** The person's marks, by item: true Useful, false Not useful */
+  marks: BriefingMark[]
+  /** Questions about the whole briefing; tapping one asks it */
+  starters: string[]
+  itemStarters: { item: number, questions: string[] }[]
+  /** Kept conversations asked from this briefing, newest first (only with "Keep my history" on) */
+  questions: { id: string, title: string, lastAt: string }[]
 }
+
+export type BriefingMark = { item: number, useful: boolean }
 
 export type StopCheck = { kind: string | null, stopped: boolean }
 
@@ -152,6 +175,10 @@ export default {
   confirm: (code: string) => elysianClient.postData('/api/ConfirmBriefingAddress', { code }),
   preview: () => elysianClient.postData('/api/BuildBriefingPreview', {}),
   get: (id: string) => elysianClient.getData(`/api/GetBriefing?id=${encodeURIComponent(id)}`),
+  /** useful null takes the mark off. Returns the briefing's marks. */
+  mark: (id: string, item: number, useful: boolean | null) => elysianClient.postData('/api/MarkBriefingItem', { id, item, useful }),
+  /** Tells about that section for that stock again. Returns the settings. */
+  unmute: (section: string, symbol: string) => elysianClient.postData('/api/UnmuteBriefing', { section, symbol }),
   checkStop: (token: string) => elysianClient.postData('/api/CheckBriefingStop', { token }),
   stop: (token: string) => elysianClient.postData('/api/StopBriefings', { token }),
 }
@@ -191,6 +218,10 @@ export const dayLabel = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
 }
+
+/** "4 useful, 1 not", or nothing when none are marked */
+export const marksLine = (p: Pick<PastBriefing, 'useful' | 'notUseful'>) =>
+  p.useful + p.notUseful === 0 ? null : `${p.useful} useful, ${p.notUseful} not`
 
 /** What happened to a past briefing, in words */
 export const pastLine = (p: PastBriefing) => {

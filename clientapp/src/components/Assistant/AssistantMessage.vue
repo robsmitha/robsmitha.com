@@ -14,7 +14,7 @@
                 <div class="font-mono text-subtitle-2 font-weight-bold text-high-emphasis text-truncate">{{ h.value }}</div>
                 <!-- A market figure says where it came from and when -->
                 <!-- Wraps rather than cuts off: the date is the point -->
-                <div v-if="h.provider || h.asOf" class="font-mono text-caption text-subtle source-line">{{ sourceLine(h) }}</div>
+                <div v-if="h.provider || h.asOf || h.briefing" class="font-mono text-caption text-subtle source-line">{{ sourceLine(h) }}</div>
             </div>
         </div>
 
@@ -125,7 +125,15 @@ function when (asOf: string): string {
     return /^\d{4}-\d{2}$/.test(asOf) ? monthLabel(asOf) : asOf
 }
 
-const sourceLine = (h: AssistantHighlight) => [h.provider ? (Providers[h.provider] ?? h.provider) : null, h.asOf ? when(h.asOf) : null].filter(Boolean).join(' · ')
+/** Beside a figure from a briefing, the others are said to be now */
+const fromBriefing = computed(() => props.reply.highlights.some(h => h.briefing))
+
+/** "From your Jan 12 briefing · Finnhub · Jan 11", "Now · Finnhub · Jan 14, 10:42 AM ET", "SEC · Dec 31, 2025" */
+const sourceLine = (h: AssistantHighlight) => [
+    h.briefing ? `From your ${day(h.briefing)} briefing` : fromBriefing.value ? 'Now' : null,
+    h.provider ? (Providers[h.provider] ?? h.provider) : null,
+    h.asOf ? when(h.asOf) : null,
+].filter(Boolean).join(' · ')
 
 /** The server sends only https pages; anything else isn't made a link */
 function isHttps (url: string) {

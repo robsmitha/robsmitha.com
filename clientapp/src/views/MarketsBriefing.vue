@@ -1,6 +1,8 @@
 <!-- One market briefing (docs/market-briefings-review.md), at /markets/briefings/:id: every item as it was sent, with
      the prices then and now, and any correction made since. Every word is the server's; nothing from a filing or a
-     news site is ever HTML here. The email's "#item-n" links land on their item. Declared in router/index.ts. -->
+     news site is ever HTML here. The email's "#item-n" links land on their item. Declared in router/index.ts.
+     Phase 2: each item can be marked Useful or Not useful, and asked about in the drawer, which gets only the
+     briefing's id and the item's number. -->
 <template>
     <MoneyPage :title="title" :error="error" :loading="!b && !error && !notFound">
         <template #before>
@@ -24,19 +26,47 @@
                 <p v-for="(n, i) in c!.notes" :key="i" class="text-body-2">{{ n }}</p>
             </div>
 
+            <div v-if="assistant.available" class="d-flex flex-wrap align-center ga-2">
+                <v-btn variant="tonal" color="primary" size="small" class="text-none" prepend-icon="mdi-star-four-points-outline" @click="askAboutBriefing">
+                    Ask about this briefing
+                </v-btn>
+                <template v-if="b.starters.length">
+                    <span class="dim">Try:</span>
+                    <v-btn
+                        v-for="q in b.starters" :key="q" variant="text" :ripple="false" class="link text-none"
+                        :disabled="assistant.sending || assistant.outOfQuestions" @click="assistant.askNow(q, wholeBriefing)"
+                    >{{ q }}</v-btn>
+                </template>
+            </div>
+
             <p v-if="c!.nothingNewLine" class="say">{{ c!.nothingNewLine }}</p>
 
             <template v-for="item in c!.items" :key="item.number">
                 <p v-if="b.emailed && item.number === c!.emailCount + 1" class="dim only-here">On this page only: the email had the first {{ c!.emailCount }}.</p>
                 <section :id="`item-${item.number}`" class="panel item" :aria-labelledby="`item-${item.number}-head`">
                     <div class="panel-head">
-                        <h2 :id="`item-${item.number}-head`" class="d-flex align-baseline ga-3">
-                            <span class="number num">{{ item.number }}</span>
-                            <router-link v-if="item.topic === 'stock' && item.symbol" :to="stockPath(item.symbol)" class="sym-link">{{ item.heading }}</router-link>
-                            <span v-else>{{ item.heading }}</span>
-                        </h2>
-                        <span v-if="item.relation" class="dim">{{ capital(item.relation) }}</span>
+                        <div class="d-flex flex-wrap align-baseline head-left">
+                            <h2 :id="`item-${item.number}-head`" class="d-flex align-baseline ga-3">
+                                <span class="number num">{{ item.number }}</span>
+                                <router-link v-if="item.topic === 'stock' && item.symbol" :to="stockPath(item.symbol)" class="sym-link">{{ item.heading }}</router-link>
+                                <span v-else>{{ item.heading }}</span>
+                            </h2>
+                            <span v-if="item.relation" class="dim">{{ capital(item.relation) }}</span>
+                        </div>
+                        <!-- Saved as soon as it's tapped; tapping the one that's on takes the mark off -->
+                        <div class="d-flex align-center" role="group" :aria-label="`Was item ${item.number} useful?`">
+                            <v-btn
+                                v-for="choice in [true, false]" :key="String(choice)" size="small" variant="text" class="text-none"
+                                :color="marks[item.number] === choice ? 'primary' : undefined"
+                                :prepend-icon="marks[item.number] === choice ? (choice ? 'mdi-thumb-up' : 'mdi-thumb-down') : (choice ? 'mdi-thumb-up-outline' : 'mdi-thumb-down-outline')"
+                                :aria-pressed="marks[item.number] === choice"
+                                :loading="marking?.item === item.number && marking.useful === choice"
+                                :disabled="!!marking && !(marking.item === item.number && marking.useful === choice)"
+                                @click="mark(item.number, choice)"
+                            >{{ choice ? 'Useful' : 'Not useful' }}</v-btn>
+                        </div>
                     </div>
+                    <p v-if="markError?.item === item.number" class="text-body-2 text-error" role="alert">{{ markError.text }}</p>
 
                     <div v-for="line in item.lines" :key="line.key" class="line">
                         <p><span v-if="line.mark" class="tag mr-2">{{ line.mark }}</span>{{ line.text }}</p>
@@ -106,8 +136,34 @@
                             <a v-else-if="safeHref(link.href)" :href="safeHref(link.href)!" target="_blank" rel="noopener noreferrer">{{ link.label }} ↗</a>
                         </template>
                     </div>
+
+                    <!-- "Ask about this" puts a question in the drawer's box and waits; a "Try" question is asked at once -->
+                    <div v-if="assistant.available" class="d-flex flex-wrap align-center ga-2">
+                        <v-btn variant="text" :ripple="false" class="link text-none" prepend-icon="mdi-star-four-points-outline" @click="askAboutItem(item)">
+                            Ask about this
+                        </v-btn>
+                        <template v-if="startersOf(item.number).length">
+                            <span class="dim">Try:</span>
+                            <v-btn
+                                v-for="q in startersOf(item.number)" :key="q" variant="text" :ripple="false" class="link text-none"
+                                :disabled="assistant.sending || assistant.outOfQuestions" @click="assistant.askNow(q, focusOf(item))"
+                            >{{ q }}</v-btn>
+                        </template>
+                    </div>
                 </section>
             </template>
+
+            <!-- Kept conversations asked from this briefing ("Keep my history" on) -->
+            <section v-if="b.questions.length" class="panel" aria-labelledby="asked">
+                <div class="panel-head"><h2 id="asked">Your questions about this</h2></div>
+                <div v-for="q in b.questions" :key="q.id" class="ln">
+                    <v-btn
+                        variant="text" :ripple="false" class="link text-none question" :loading="opening === q.id"
+                        :disabled="!!opening || assistant.sending" @click="openQuestion(q.id)"
+                    >{{ q.title }}</v-btn>
+                    <span class="text-muted text-no-wrap">{{ newYorkDay(q.lastAt) }}</span>
+                </div>
+            </section>
 
             <section v-if="c!.lastWeek.length" class="panel" aria-labelledby="last-week">
                 <div class="panel-head"><h2 id="last-week">Last week</h2></div>
@@ -140,11 +196,14 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { money, moveClass, signedPercent } from '@/composables/budgetFormat'
-import service, { type BriefingPage, dayLabel, headlineHref, newYorkDay, newYorkTime, safeHref } from '@/services/briefings.service'
+import service, { type BriefingItem, type BriefingMark, type BriefingPage, dayLabel, headlineHref, newYorkDay, newYorkTime, safeHref } from '@/services/briefings.service'
 import { stockPath } from '@/services/investments.service'
+import { type BriefingFocus, useAssistantStore } from '@/store/assistant'
+import { messageOf } from '@/store/briefings'
 
 const props = defineProps<{ id: string }>()
 const route = useRoute()
+const assistant = useAssistantStore()
 
 const b = ref<BriefingPage | null>(null)
 const c = computed(() => b.value?.content ?? null)
@@ -178,6 +237,63 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const shares = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${n === 1 ? 'share' : 'shares'}`
 const andList = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')}${parts.length > 2 ? ',' : ''} and ${parts[parts.length - 1]}`
 
+// ---- Useful and Not useful
+
+/** The person's marks, by item number; a tap shows at once */
+const marks = ref<Record<number, boolean>>({})
+/** The mark being saved: only its button spins, and the others wait */
+const marking = ref<{ item: number, useful: boolean } | null>(null)
+const markError = ref<{ item: number, text: string } | null>(null)
+
+const marksFrom = (list: BriefingMark[]): Record<number, boolean> => Object.fromEntries(list.map(m => [m.item, m.useful]))
+
+const withMark = (item: number, useful: boolean | null | undefined) => {
+  const next = { ...marks.value }
+  if (useful == null) delete next[item]
+  else next[item] = useful
+  return next
+}
+
+async function mark (item: number, useful: boolean) {
+  if (marking.value) return
+  const before = marks.value[item] as boolean | undefined
+  const next = before === useful ? null : useful
+  marking.value = { item, useful }
+  markError.value = null
+  marks.value = withMark(item, next)
+  const response = await service.mark(props.id, item, next)
+  marking.value = null
+  if (response.success && Array.isArray(response.data)) {
+    marks.value = marksFrom(response.data)
+    return
+  }
+  // Not saved: back as it was, with the reason
+  marks.value = withMark(item, before)
+  markError.value = { item, text: messageOf(response, 'That mark wasn’t saved. Try again in a moment.') }
+}
+
+// ---- Asking about it in the drawer
+
+const wholeBriefing = computed<BriefingFocus>(() => ({ briefing: props.id, item: null, heading: null }))
+const focusOf = (item: BriefingItem): BriefingFocus => ({ briefing: props.id, item: item.number, heading: item.heading })
+const startersOf = (n: number) => b.value?.itemStarters.find(s => s.item === n)?.questions ?? []
+
+function askAboutBriefing () {
+  assistant.askAbout(b.value?.starters[0] ?? 'What has changed since this briefing?', wholeBriefing.value)
+}
+
+function askAboutItem (item: BriefingItem) {
+  assistant.askAbout(startersOf(item.number)[0] ?? 'Tell me more about this.', focusOf(item))
+}
+
+/** A kept conversation from this briefing, opened in the drawer */
+const opening = ref<string | null>(null)
+async function openQuestion (id: string) {
+  opening.value = id
+  await assistant.showConversation(id)
+  opening.value = null
+}
+
 /** The email's "#item-n" link: its item, clear of the app bar, once it's on the page */
 async function toItem () {
   if (!route.hash.startsWith('#item-')) return
@@ -190,6 +306,8 @@ async function load () {
   b.value = null
   error.value = null
   notFound.value = false
+  marks.value = {}
+  markError.value = null
   const response = await service.get(props.id)
   if (response.statusCode === 404) {
     notFound.value = true
@@ -199,7 +317,10 @@ async function load () {
     error.value = 'This briefing couldn’t be loaded. Try again in a moment.'
     return
   }
-  b.value = response.data
+  // A host from before Phase 2 sends none of these: the page shows without them
+  const page = response.data as BriefingPage
+  b.value = { ...page, marks: page.marks ?? [], starters: page.starters ?? [], itemStarters: page.itemStarters ?? [], questions: page.questions ?? [] }
+  marks.value = marksFrom(b.value.marks)
   toItem()
 }
 
@@ -238,5 +359,17 @@ watch(() => props.id, load, { immediate: true })
 .foot {
     padding-top: 14px;
     border-top: 1px solid rgb(var(--v-theme-border));
+}
+
+.head-left {
+    gap: 4px 12px;
+}
+
+/* A kept question's title, as long as it is, wrapping like text */
+.question.v-btn {
+    height: auto !important;
+    white-space: normal;
+    text-align: left;
+    justify-content: flex-start;
 }
 </style>
