@@ -46,6 +46,7 @@ const pages = [
   { title: 'News & filings', short: 'News', icon: 'mdi-newspaper-variant-outline', to: '/markets/news' },
   { title: 'Economy & calendar', short: 'Calendar', icon: 'mdi-calendar-month-outline', to: '/markets/calendar' },
   { title: 'Congress trades', short: 'Congress', icon: 'mdi-bank-outline', to: '/markets/congress' },
+  { title: 'Briefings', short: 'Briefings', icon: 'mdi-email-newsletter', to: '/markets/briefings' },
 ]
 
 /** /markets is the start of every Markets path, so it's matched exactly; a stock's page sits under Investments */

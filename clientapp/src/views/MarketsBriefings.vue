@@ -1,0 +1,334 @@
+<!-- Markets › Briefings (docs/market-briefings-review.md): one email on market mornings about what's new in the stocks
+     the person holds and watches, written by code, with a page for each. The settings, the address it goes to, and
+     the past briefings. Each setting saves by itself. Declared in router/index.ts at /markets/briefings, not under
+     pages/, so it gets the markets layout once. -->
+<template>
+    <MoneyPage title="Briefings" :error="store.error" :loading="!s && !store.error">
+        <template #sub>
+            One email on market mornings about what’s new in the stocks you hold and watch, with a page for each. Facts, not advice.
+        </template>
+        <template v-if="s?.available" #actions>
+            <v-btn color="primary" variant="flat" class="text-none" :loading="store.previewing" @click="seeToday">See today’s on the page</v-btn>
+        </template>
+
+        <template v-if="s && !s.available">
+            <div class="panel">
+                <p>Market briefings aren’t on for this site.</p>
+            </div>
+        </template>
+
+        <template v-else-if="s">
+            <v-alert v-if="store.previewError" type="warning" variant="tonal" density="compact" role="alert">{{ store.previewError }}</v-alert>
+            <v-alert v-if="store.saveError" type="warning" variant="tonal" density="compact" role="alert" closable @click:close="store.saveError = null">
+                {{ store.saveError }}
+            </v-alert>
+
+            <div class="cols">
+                <div class="col">
+                    <section class="panel" aria-labelledby="status">
+                        <div class="panel-head">
+                            <h2 id="status">{{ s.pausedReason ? 'Briefings are paused' : s.on ? 'Briefings are on' : 'Briefings are off' }}</h2>
+                            <v-switch :model-value="switchedOn" density="compact" hide-details inset color="primary" :loading="busy('on')"
+                                :label="switchedOn ? 'On' : 'Off'" class="flex-grow-0"
+                                @update:model-value="(v: boolean | null) => store.save('on', { on: !!v })" />
+                        </div>
+                        <p v-if="s.pausedReason">They stopped because your access to Markets changed. Turning them on starts them again.</p>
+                        <p v-else-if="s.on && s.nextDueAt">
+                            Next: {{ newYorkDay(s.nextDueAt) }}, {{ newYorkTime(s.nextDueAt) }} New York time, {{ emailing ? 'by email and on this page' : 'on this page' }}.
+                        </p>
+                        <p v-else-if="s.on">No days are chosen, so none are coming.</p>
+                        <p v-else>Turn them on to get one on market mornings, at {{ timeLabel(s.sendAt) }} New York time unless you choose another.</p>
+
+                        <div class="address">
+                            <p v-if="!s.canEmail" class="dim">This site can’t send email yet, so briefings stay on this page.</p>
+                            <p v-else-if="!s.address" class="dim">Your account has no email address, so briefings stay on this page.</p>
+                            <template v-else>
+                                <p v-if="s.confirmed" class="dim">
+                                    Sent only to your sign-in address, {{ s.address }}<template v-if="s.confirmedAt">, confirmed {{ newYorkDay(s.confirmedAt) }}</template>.
+                                    No other address can be added.
+                                </p>
+                                <p v-else-if="s.addressChanged">
+                                    Your sign-in address changed, so email stopped. Confirm {{ s.address }} to start it again.
+                                </p>
+                                <p v-else class="dim">
+                                    To have them emailed, confirm your sign-in address, {{ s.address }}. No other address can be added.
+                                </p>
+
+                                <template v-if="!s.confirmed">
+                                    <template v-if="s.codeExpiresAt">
+                                        <p class="text-body-2">We sent a 6-digit code to {{ s.address }}. It works for 15 minutes.</p>
+                                        <form class="d-flex flex-wrap align-start ga-2" @submit.prevent="confirmCode">
+                                            <v-text-field v-model="code" label="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                                                density="compact" variant="outlined" hide-details class="code" :disabled="store.sendingCode" />
+                                            <v-btn type="submit" color="primary" variant="flat" class="text-none" :loading="store.confirming"
+                                                :disabled="!/^[0-9]{6}$/.test(code) || store.sendingCode">Confirm</v-btn>
+                                        </form>
+                                        <v-btn variant="text" :ripple="false" class="link align-self-start" :loading="store.sendingCode" :disabled="store.confirming"
+                                            @click="store.sendCode()">Send a new code</v-btn>
+                                    </template>
+                                    <v-btn v-else variant="outlined" class="text-none align-self-start" :loading="store.sendingCode" @click="store.sendCode()">
+                                        Send a code
+                                    </v-btn>
+                                    <p v-if="store.codeError" class="text-body-2 text-error" role="alert">{{ store.codeError }}</p>
+                                </template>
+                            </template>
+                        </div>
+                    </section>
+
+                    <section class="panel" aria-labelledby="past">
+                        <div class="panel-head">
+                            <h2 id="past">Past briefings</h2>
+                            <span class="dim">Newest first · kept 400 days</span>
+                        </div>
+                        <div v-if="s.past.length" class="scroll">
+                            <table class="plain">
+                                <thead>
+                                    <tr><th>Day</th><th>Briefing</th><th>What happened</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="p in s.past" :key="`${p.kind}:${p.period}`">
+                                        <td class="text-no-wrap">{{ dayLabel(p.date) }}</td>
+                                        <td>
+                                            <router-link v-if="p.id" :to="briefingPath(p.id)">{{ pastLine(p).what }}</router-link>
+                                            <span v-else>{{ pastLine(p).what }}</span>
+                                        </td>
+                                        <td class="text-muted">{{ pastLine(p).how }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p v-else class="dim">None yet. Turn briefings on, or see today’s on the page.</p>
+                    </section>
+                </div>
+
+                <div class="col">
+                    <section class="panel" aria-labelledby="digest">
+                        <div class="panel-head">
+                            <h2 id="digest">My digest</h2>
+                        </div>
+
+                        <div class="ln">
+                            <div>
+                                <span>Email it</span>
+                                <small v-if="!s.emailOn">Off: still made every market morning and kept here, just not emailed.</small>
+                                <small v-else-if="!s.confirmed">On, once your address is confirmed.</small>
+                                <small v-else>Emailed at its time, and kept here.</small>
+                            </div>
+                            <v-switch :model-value="s.emailOn" density="compact" hide-details inset color="primary" :loading="busy('emailOn')"
+                                :disabled="!s.emailOn && !(s.confirmed && s.canEmail)" aria-label="Email it" class="flex-grow-0"
+                                @update:model-value="(v: boolean | null) => store.save('emailOn', { emailOn: !!v })" />
+                        </div>
+
+                        <div class="field">
+                            <span id="days-label">Days</span>
+                            <v-chip-group :model-value="s.days" multiple filter selected-class="text-primary" aria-labelledby="days-label"
+                                @update:model-value="setDays">
+                                <v-chip v-for="d in DAYS" :key="d.value" :value="d.value" variant="outlined">{{ d.title }}</v-chip>
+                            </v-chip-group>
+                            <v-progress-linear v-if="busy('days')" indeterminate color="primary" height="2" />
+                            <small>No email on market holidays. The next one covers them.</small>
+                        </div>
+
+                        <div class="field">
+                            <v-select :model-value="s.sendAt" :items="SEND_TIMES" label="Time" density="compact" variant="outlined" hide-details class="time"
+                                :loading="busy('sendAt')" @update:model-value="(v: string) => store.save('sendAt', { sendAt: v })" />
+                            <small>New York time. Ready half an hour before.</small>
+                            <small v-if="duringTheDay">During market hours price moves wait for the close, so they come the next day.</small>
+                        </div>
+
+                        <div class="field">
+                            <span id="length-label">Length</span>
+                            <v-btn-toggle :model-value="s.length" density="compact" variant="outlined" divided mandatory color="primary" aria-labelledby="length-label"
+                                @update:model-value="(v: number) => store.save('length', { length: v })">
+                                <v-btn :value="5" class="text-none" :loading="busy('length') !== false && s.length === 5">Short: up to 5</v-btn>
+                                <v-btn :value="8" class="text-none" :loading="busy('length') !== false && s.length === 8">Normal: up to 8</v-btn>
+                            </v-btn-toggle>
+                            <small>The rest are on the page.</small>
+                        </div>
+
+                        <div class="field">
+                            <span id="sections-label">Sections</span>
+                            <v-chip-group :model-value="s.sections" multiple filter column selected-class="text-primary" aria-labelledby="sections-label"
+                                @update:model-value="setSections">
+                                <v-chip v-for="x in SECTIONS" :key="x.value" :value="x.value" variant="outlined" :title="x.hint">{{ x.title }}</v-chip>
+                            </v-chip-group>
+                            <v-progress-linear v-if="busy('sections')" indeterminate color="primary" height="2" />
+                        </div>
+
+                        <div class="ln">
+                            <div>
+                                <span>Nothing new</span>
+                                <small>{{ s.nothingNewLine ? 'On: one line on a quiet morning.' : 'Off: on a quiet morning nothing is sent.' }}</small>
+                            </div>
+                            <v-switch :model-value="s.nothingNewLine" density="compact" hide-details inset color="primary" :loading="busy('nothingNewLine')"
+                                aria-label="A line on a quiet morning" class="flex-grow-0"
+                                @update:model-value="(v: boolean | null) => store.save('nothingNewLine', { nothingNewLine: !!v })" />
+                        </div>
+
+                        <div class="ln">
+                            <div>
+                                <span>Amounts in the email</span>
+                                <small>{{ s.showAmounts ? 'On: your dollar amounts and share counts too.' : 'Off: emails show percentages.' }} The page always has them.</small>
+                            </div>
+                            <v-switch :model-value="s.showAmounts" density="compact" hide-details inset color="primary" :loading="busy('showAmounts')"
+                                aria-label="Amounts in the email" class="flex-grow-0"
+                                @update:model-value="(v: boolean | null) => store.save('showAmounts', { showAmounts: !!v })" />
+                        </div>
+
+                        <div class="field">
+                            <span>Big move, close to close</span>
+                            <div class="d-flex flex-wrap ga-3">
+                                <v-text-field type="number" inputmode="decimal" suffix="%" label="Holdings" density="compact" variant="outlined" hide-details class="amount"
+                                    :model-value="s.holdingMovePercent" :loading="busy('holdingMovePercent')"
+                                    @change="setNumber($event, 'holdingMovePercent', 1, 25, 'A big move is 1% to 25%.')" />
+                                <v-text-field type="number" inputmode="decimal" suffix="%" label="Watch list" density="compact" variant="outlined" hide-details class="amount"
+                                    :model-value="s.watchMovePercent" :loading="busy('watchMovePercent')"
+                                    @change="setNumber($event, 'watchMovePercent', 1, 25, 'A big move is 1% to 25%.')" />
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <span>Insider purchase</span>
+                            <div class="d-flex flex-wrap align-center ga-3">
+                                <v-text-field type="number" inputmode="decimal" prefix="$" label="At least" density="compact" variant="outlined" hide-details class="amount wide"
+                                    :model-value="s.insiderMinDollars" :loading="busy('insiderMinDollars')"
+                                    @change="setNumber($event, 'insiderMinDollars', 0, 100_000_000, 'Pick an amount up to $100,000,000.')" />
+                                <span class="text-body-2">or</span>
+                                <v-text-field type="number" inputmode="decimal" suffix="%" label="More than they held" density="compact" variant="outlined" hide-details
+                                    class="amount wide" :model-value="s.insiderMinPercent" :loading="busy('insiderMinPercent')"
+                                    @change="setNumber($event, 'insiderMinPercent', 0, 1000, 'Pick 0% to 1,000%.')" />
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <span>Portfolio limit</span>
+                            <v-text-field type="number" inputmode="decimal" suffix="%" label="One stock over" density="compact" variant="outlined" hide-details
+                                class="amount wide" :model-value="s.stockLimitPercent" :loading="busy('stockLimitPercent')"
+                                @change="setNumber($event, 'stockLimitPercent', 5, 100, 'Pick 5% to 100%.')" />
+                            <small>Said once, again after 5 more points, and when it’s back under.</small>
+                        </div>
+                    </section>
+
+                    <section class="panel" aria-labelledby="month">
+                        <div class="panel-head">
+                            <h2 id="month">This month</h2>
+                        </div>
+                        <dl class="figs">
+                            <div>
+                                <dt>Briefings</dt>
+                                <dd class="text-high-emphasis">{{ s.monthBriefings }}</dd>
+                            </div>
+                            <div>
+                                <dt>Emailed</dt>
+                                <dd class="text-high-emphasis">{{ s.monthEmailed }}</dd>
+                            </div>
+                        </dl>
+                    </section>
+                </div>
+            </div>
+        </template>
+    </MoneyPage>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { DAYS, SECTIONS, SEND_TIMES, briefingPath, dayLabel, newYorkDay, newYorkTime, pastLine, timeLabel, type SettingsChange } from '@/services/briefings.service'
+import { useBriefingsStore } from '@/store/briefings'
+
+const store = useBriefingsStore()
+const router = useRouter()
+const s = computed(() => store.settings)
+const code = ref('')
+
+/** The color of a box's moving line, or false when it's saved */
+const busy = (key: string) => store.saving.includes(key) && 'primary'
+
+/** A pause shows as off; turning them on clears it */
+const switchedOn = computed(() => !!s.value?.on && (!s.value.pausedReason || store.saving.includes('on')))
+
+const emailing = computed(() => !!s.value && s.value.emailOn && s.value.confirmed && s.value.canEmail)
+
+/** Between the open and the close, the day's moves aren't final */
+const duringTheDay = computed(() => !!s.value && s.value.sendAt >= '09:30' && s.value.sendAt < '16:00')
+
+function setDays (days: string[]) {
+    if (!days.length) {
+        store.saveError = 'Pick at least one day, or turn briefings off.'
+        return
+    }
+    store.save('days', { days })
+}
+
+function setSections (sections: string[]) {
+    if (!sections.length) {
+        store.saveError = 'Pick at least one section.'
+        return
+    }
+    store.save('sections', { sections })
+}
+
+type NumberField = 'holdingMovePercent' | 'watchMovePercent' | 'insiderMinDollars' | 'insiderMinPercent' | 'stockLimitPercent'
+
+/** A box saves when it's left; a value out of range is put back, with why */
+function setNumber (e: Event, field: NumberField, min: number, max: number, problem: string) {
+    const input = e.target as HTMLInputElement
+    const value = input.value === '' ? NaN : Number(input.value)
+    const old = s.value![field]
+    if (Number.isNaN(value) || value < min || value > max) {
+        input.value = String(old)
+        store.saveError = problem
+        return
+    }
+    if (value === old) return
+    store.save(field, { [field]: value } as SettingsChange)
+}
+
+async function confirmCode () {
+    if (await store.confirm(code.value)) code.value = ''
+}
+
+async function seeToday () {
+    const made = await store.preview()
+    if (made?.id) router.push(briefingPath(made.id))
+}
+
+onMounted(() => store.load())
+</script>
+
+<style scoped>
+.address {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}
+
+.field {
+    display: grid;
+    gap: 6px;
+    padding: 10px 0;
+    border-top: 1px solid rgb(var(--v-theme-border));
+}
+
+.field small {
+    font-size: 0.875rem;
+    color: rgb(var(--v-theme-subtle));
+}
+
+.code {
+    max-width: 140px;
+}
+
+.time {
+    max-width: 200px;
+}
+
+.amount {
+    max-width: 130px;
+    font-variant-numeric: tabular-nums;
+}
+
+.amount.wide {
+    max-width: 190px;
+}
+</style>
