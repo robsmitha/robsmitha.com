@@ -13,6 +13,7 @@ import { useTransactionsStore } from '@/store/transactions'
 import { useBudgetStore } from '@/store/budget'
 import { useInvestmentsStore } from '@/store/investments'
 import { useBriefingsStore } from '@/store/briefings'
+import { useBriefingTopicsStore } from '@/store/briefingTopics'
 import historyService, { type ConversationSummary } from '@/services/history.service'
 
 export type AssistantMessage =
@@ -214,6 +215,9 @@ export const useAssistantStore = defineStore('assistant', {
       if (refresh.includes('watch') && investments.data) work.push(investments.fetch())
       const briefings = useBriefingsStore()
       if (refresh.includes('briefings') && briefings.settings) work.push(briefings.load())
+      // A topic confirmed in the drawer shows in the Topics panel
+      const topics = useBriefingTopicsStore()
+      if (refresh.includes('briefings') && topics.data) work.push(topics.load())
       await Promise.all(work)
     },
 

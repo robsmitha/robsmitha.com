@@ -56,6 +56,7 @@ export type AssistantActionStatus = 'proposed' | 'confirmed' | 'cancelled' | 'ex
 export type AssistantAction = {
   id: string
   kind: 'Recategorize' | 'SetTreatment' | 'Rule' | 'Target' | 'Category' | 'Debt' | 'DebtPayment' | 'DebtPlan' | 'CardJob' | 'Targets' | 'Watch'
+    | 'Mute' | 'Topic'
   status: AssistantActionStatus
   title: string
   subtitle: string | null
