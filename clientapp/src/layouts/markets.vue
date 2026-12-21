@@ -43,6 +43,7 @@ const route = useRoute()
 const pages = [
   { title: 'Investments', short: 'Investments', icon: 'mdi-chart-line', to: '/markets' },
   { title: 'Watch list', short: 'Watch list', icon: 'mdi-eye-outline', to: '/markets/watch' },
+  { title: 'Scanners', short: 'Scanners', icon: 'mdi-radar', to: '/markets/scanners' },
   { title: 'News & filings', short: 'News', icon: 'mdi-newspaper-variant-outline', to: '/markets/news' },
   { title: 'Economy & calendar', short: 'Calendar', icon: 'mdi-calendar-month-outline', to: '/markets/calendar' },
   { title: 'Congress trades', short: 'Congress', icon: 'mdi-bank-outline', to: '/markets/congress' },

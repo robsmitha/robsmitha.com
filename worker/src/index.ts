@@ -11,8 +11,10 @@ type Env = Parameters<typeof site.fetch>[1]
 // get. docs/agent-first-plan.md §4, docs/markets-assistant-review.md (Phase 1). "See today's on the page" reads
 // every section's sources in one request, and Elysian stops it at 85 seconds too (docs/market-briefings-review.md).
 // Reading a topic from someone's words is one model call that Elysian stops at 45 seconds; running a topic now reads
-// its sources, may search the web and writes, and Elysian stops it at 80 seconds (Phase 5).
-const SLOW_API = new Set(['/api/AskPlanner', '/api/AskAssistant', '/api/BuildBriefingPreview', '/api/ReadBriefingTopic', '/api/RunBriefingTopic'])
+// its sources, may search the web and writes, and Elysian stops it at 80 seconds (Phase 5). Drafting a scanner from
+// someone's words is one model call that Elysian stops at 45 seconds (docs/market-scanners-plan.md, Part 2).
+const SLOW_API = new Set(['/api/AskPlanner', '/api/AskAssistant', '/api/BuildBriefingPreview', '/api/ReadBriefingTopic', '/api/RunBriefingTopic',
+  '/api/BuildScannerFromWords'])
 const SLOW_API_TIMEOUT_MS = 95_000
 
 // Files that exist are answered by static assets and never reach this code. What does: /api/*, and any path

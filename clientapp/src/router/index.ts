@@ -76,6 +76,46 @@ const routes = [
     props: true,
     meta: { layout: 'markets' },
   },
+  // Market scanners (docs/market-scanners-plan.md): the night's signals, and one signal's page
+  {
+    path: '/markets/scanners',
+    name: 'markets-scanners',
+    component: () => import('@/views/MarketsScanners.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/scanners/new',
+    name: 'market-scanner-new',
+    component: () => import('@/views/MarketsScannerForm.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/scanners/settings',
+    name: 'market-scan-settings',
+    component: () => import('@/views/MarketsScanSettings.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/scanners/:scannerKey/edit',
+    name: 'market-scanner-edit',
+    component: () => import('@/views/MarketsScannerForm.vue'),
+    props: true,
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/scanners/:scannerKey',
+    name: 'market-scanner',
+    component: () => import('@/views/MarketsScanner.vue'),
+    props: true,
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/scanners/signals/:signalId',
+    name: 'market-signal',
+    component: () => import('@/views/MarketsSignal.vue'),
+    props: true,
+    meta: { layout: 'markets' },
+  },
   // A briefing email's stop link: signed out, so it isn't under /markets
   {
     path: '/briefings/stop',
