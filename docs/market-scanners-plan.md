@@ -5,8 +5,8 @@ it. Code was read in Elysian (`master`, 0.0.158 live), elysian-platform (`main`)
 `efd5fb6`). Outside facts were read from the providers' own pages on 2026-12-17 and 2026-12-20 and are linked
 under "Terms relied on" and "Sources". What I could not confirm is listed under "Not confirmed".
 
-**Progress (2026-12-21): Phases 1, 2, 3, 4a, 4b and 6 are written and tested, and nothing is committed, released
-or live.** Phase 5 (briefings and the assistant) is not started.
+**Progress (2026-12-21): Phases 1, 2, 3, 4a, 4b and 6 are live on Elysian 0.0.159.** Phase 5 (briefings and
+the assistant) is not started. Item 3 under "Waiting on you" says how the release went.
 The rest of this document is the plan as written; "Status" below says what exists and where it differs.
 
 ---
@@ -22,7 +22,7 @@ comparison: Haiku 5.5 reads at night, and the contact-form check gets the same f
 
 | Where | What | State |
 |---|---|---|
-| Elysian, branch `feature/market-bars` | Phase 1: full daily bars, the night's whole file kept in a private blob container, breadth, the 11 sector funds, the splits-and-dividends check remembering its place. Phase 2: indicators, the rule format and evaluator, five ready-made scanners (1, 2, 3, 5, 9), the nightly scan, outcomes, the requests the pages use. Phase 3: backtests (`BacktestRun`, run by the 10-minute job, with the any-day comparison and the limits), scanners 4, 8, 10, 11 and 12, "I traded this" (`SignalMark`), custom scanners (form catalogue, "try it on the last 60 days", save as a new version, archive), your own lists (`ScanList`, `ScanListSymbol`), each scanner's choice of lists, the 200-stock limit, and the weekly-agrees copy. Phase 4a: context by rules (`SignalContext`: results, results dates, 8-Ks by item code, insiders' purchases and sales, analysts' ratings, Congress trades as counts, a count of headlines, Fed, CPI and jobs days, the sector fund against its 50-day average, ex-dividend days), "what's due before its time runs out", the record split by context, and scanners 6 (two rules) and 7. Phase 6: the four options facts and the fixed text on a live signal's page. Phase 4b: the nightly reader (`scanner-reader-v1`, `SignalReading`, `ScanReader`) sent through the Batch API on Haiku 5.5 (`IAssistantBatch`), the night's summary and the week's review written from code's sentences and kept only when they pass the checks (`ScanWriting`, `ScanOverview`), "build a scanner from words" (`ScanBuilding`, `ScanBuilder`), each person's own switch (`ScanSettings`), the spend rows and the month's limit shared with briefings, the record split by what was read, and two review sets, both run (`SignalReaderReviewSet`, `ScanBuilderReviewSet`). The fix to how a reply's model name and stop reason are read, in the briefing writer, the web search and the contact-form check. Migrations `AddMarketBars`, `AddScanners`, `AddBacktests`, `AddSignalMarks`, `AddScanLists`, `AddSignalContext` and `AddScanReading` | Uncommitted. `dotnet test` with no key set: 4,092 pass, 0 fail |
+| Elysian, branch `feature/market-bars` | Phase 1: full daily bars, the night's whole file kept in a private blob container, breadth, the 11 sector funds, the splits-and-dividends check remembering its place. Phase 2: indicators, the rule format and evaluator, five ready-made scanners (1, 2, 3, 5, 9), the nightly scan, outcomes, the requests the pages use. Phase 3: backtests (`BacktestRun`, run by the 10-minute job, with the any-day comparison and the limits), scanners 4, 8, 10, 11 and 12, "I traded this" (`SignalMark`), custom scanners (form catalogue, "try it on the last 60 days", save as a new version, archive), your own lists (`ScanList`, `ScanListSymbol`), each scanner's choice of lists, the 200-stock limit, and the weekly-agrees copy. Phase 4a: context by rules (`SignalContext`: results, results dates, 8-Ks by item code, insiders' purchases and sales, analysts' ratings, Congress trades as counts, a count of headlines, Fed, CPI and jobs days, the sector fund against its 50-day average, ex-dividend days), "what's due before its time runs out", the record split by context, and scanners 6 (two rules) and 7. Phase 6: the four options facts and the fixed text on a live signal's page. Phase 4b: the nightly reader (`scanner-reader-v1`, `SignalReading`, `ScanReader`) sent through the Batch API on Haiku 5.5 (`IAssistantBatch`), the night's summary and the week's review written from code's sentences and kept only when they pass the checks (`ScanWriting`, `ScanOverview`), "build a scanner from words" (`ScanBuilding`, `ScanBuilder`), each person's own switch (`ScanSettings`), the spend rows and the month's limit shared with briefings, the record split by what was read, and two review sets, both run (`SignalReaderReviewSet`, `ScanBuilderReviewSet`). The fix to how a reply's model name and stop reason are read, in the briefing writer, the web search and the contact-form check. Migrations `AddMarketBars`, `AddScanners`, `AddBacktests`, `AddSignalMarks`, `AddScanLists`, `AddSignalContext` and `AddScanReading` | Uncommitted. `dotnet test` with no key set: 4,093 pass, 0 fail |
 | elysian-platform | `ScannerFunctions.cs` (20 endpoints; the two new ones are `SaveScanReading` and `BuildScannerFromWords`), the `QueueMarketScan` timer, `Scanners__Tenants__0` and `Scanners__Reading` in `infra/main.bicep`, `scripts/elysian-0.0.159-migrations.sql` (seven migrations) | Uncommitted. Built and tested (181 pass) against a local pack of the Elysian branch. **It doesn't compile against 0.0.158**: the version in `ElysianFunctions.csproj` moves to 0.0.159 after the release |
 | robsmitha.com | `/markets/scanners` (overview, scanners with their switches and records), `/markets/scanners/:scannerKey` (one scanner: its rule, Live and Backtest side by side, traded against passed on, the backtest and its limits), `/markets/scanners/new` and `/:scannerKey/edit` (the form for your own rule), `/markets/scanners/settings` (your lists, and which lists each scanner checks), and `/markets/scanners/signals/:signalId` (one signal, with the candle chart, "On record that night", "Read by the assistant", "Due before its time runs out", "What would change it", "Options: the facts" and "Did you trade it?"); "Scanners" in the Markets menu. For 4b: who wrote the night's summary with the facts it was written from, the week's review, "N items read against it" on a signal's row, the record "by what the assistant read that night", the switch and the month's spend on the settings page, and "Start from a description" on the new-scanner form. The Worker gives `/api/BuildScannerFromWords` the longer time limit | Uncommitted. `yarn build`, `yarn lint:theme` and ESLint pass. The Worker's one-line change wasn't type-checked: its folder has no TypeScript installed |
 
@@ -62,18 +62,31 @@ pinned one.
 
    The script under "Phase 0" fails on Windows PowerShell 5.1 as written: `ConvertFrom-Json` refuses a row
    with both `T` and `t`. The run read the names by pattern instead.
-2. **Commits.** Nothing is committed in any of the three repos.
-3. **The release, in this order:** tag Elysian 0.0.159; run `elysian-platform/scripts/elysian-0.0.159-migrations.sql`
-   on production **before** the host deploys (the history job reads the new columns every 10 minutes); apply
-   `infra/main.bicep` (two new settings, `Scanners__Tenants__0` and `Scanners__Reading`); bump the host to
-   0.0.159 and push; then push robsmitha.com. `Scanners__Reading` is `true` in the file: set it to `false`
-   before applying if you want scanners live first and their AI later. Either way nothing is sent for you until
-   you turn on "Read the news about my signals overnight" in scanner settings.
-4. **Seen working when:** the health endpoint shows 0.0.159; the history job's log line gains "bars: n"; the
-   Scanners page loads and a scanner turns on; the morning after the next market close the page shows that night.
-   For the reading, with your switch on: the scan job's summary gains "reading batch sent or collected", scanner
-   settings shows "The night of ... is with the assistant" and then its counts, and a signal read that night
-   has "Read by the assistant" on its page.
+2. **Commits: done.** Elysian `00c7ecd` merged to `master` as `2080e45` and tagged `v0.0.159`;
+   elysian-platform `af62282` merged to `main` as `21393fe`; robsmitha.com merged to `main` as `a9c9428`.
+3. **The release: done on 2026-12-21.** You ran `elysian-platform/scripts/elysian-0.0.159-migrations.sql` on
+   production; the package was published, the host deployed on 0.0.159, and robsmitha.com deployed after it.
+   Two things went differently from the plan:
+   - **The Bicep file was not applied.** The two new settings, `Scanners__Tenants__0` and `Scanners__Reading`,
+     were added to the live app by themselves with the values the file gives them. The file can't be applied
+     as it stands without changing something else: the live app has `Stripe__Tenants` and
+     `Stripe__LiveTenants` at `cloud-site`, the file's defaults have been `*` since `eedc54c`, and the last
+     apply on record was 2026-12-06. An apply would switch Stripe on for every site with Booking. Apply it
+     when that is what you mean to do, or pass `-p stripeTenants=cloud-site stripeLiveTenants=cloud-site`.
+   - **The release job failed once and passed when run again,** on a test that has nothing to do with
+     scanners: `ClientGalleryDeliveryTests.Asking_for_an_address_is_told_to_the_edge_and_signs_nobody_out`
+     checks that a random 4-digit PIN isn't anywhere in the text sent to the edge, and that text holds a
+     random gallery id, which that time held the same four digits. It will fail by chance again until the
+     test looks at the PIN's own field.
+4. **Seen working so far:** the health endpoint shows 0.0.159; no error or exception in the host's log in the
+   first minutes after the deploy; the history job's line reads "backfilled 11; filled bars for 1; 3 waiting
+   for bars"; the scan job ran for robsmitha and said "Nothing to do"; `/api/GetScanners` answers 401 with no
+   sign-in where an unknown path gives 404; the Scanners page is in the deployed app. **Not seen:** any page
+   signed in (the browser's session had expired), a scanner turned on, a night's scan with signals, or a
+   batch. Those come with the first night: the morning after the next market close the page shows that
+   night. For the reading, with your switch on: the scan job's summary gains "reading batch sent or
+   collected", scanner settings shows "The night of ... is with the assistant" and then its counts, and a
+   signal read that night has "Read by the assistant" on its page.
 5. **Short interest** is the one part of Phase 4a not built. The key check says the call is free on your key,
    so nothing blocks it now; it is a later piece of work, not part of this release.
 6. **The reader's review set has been run (2026-12-21), with your go-ahead. Which model reads at night is yours
