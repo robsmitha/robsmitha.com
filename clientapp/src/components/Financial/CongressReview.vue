@@ -1,37 +1,21 @@
 <!-- What waits for the person (docs/congress-trades-plan.md, "Review" and "The page, easier to read"): names in the
      trades no single member fits, lobbying clients a company could be, bill numbers that are never linked, and every
      choice already made. A tab for each with its count, a few at a time, each row saying in words what's on the
-     filing, why it's asking and what to choose. Each choice is its own button, and only the one tapped spins. -->
+     filing, why it's asking and what to choose. Each choice is its own button, and only the one tapped spins.
+     It has /markets/congress/review to itself, which titles it; the open tab is in the address (?tab=names). -->
 <template>
-    <section v-if="visible" id="review" class="panel" aria-labelledby="review-title">
-        <template v-if="collapsed">
-            <div class="d-flex flex-wrap align-center justify-space-between ga-3">
-                <div class="d-flex flex-wrap align-baseline ga-3">
-                    <h2 id="review-title">Needs your choice</h2>
-                    <span class="text-body-2 text-muted">
-                        <template v-if="waiting">{{ plural(waiting, 'choice waits', 'choices wait') }}. Until you choose, the trades they touch show “Not checked”.</template>
-                        <template v-else>Nothing waits for a choice. What you’ve decided can be seen or changed.</template>
-                    </span>
-                </div>
-                <v-btn variant="outlined" class="text-none" @click="show">{{ waiting ? 'Show the choices' : 'See your choices' }}</v-btn>
-            </div>
-        </template>
+    <section id="review" class="panel" aria-label="Choices">
+        <p v-if="!visible" class="dim">
+            Nothing waits for a choice, and you haven’t made one yet. A name or a company that isn’t matched by itself
+            shows up here.
+        </p>
 
         <template v-else>
-            <div class="panel-head">
-                <h2 id="review-title">Needs your choice</h2>
-                <div class="d-flex flex-wrap align-center ga-3">
-                    <span class="text-body-2 text-muted">{{ decided.length }} of {{ decided.length + waiting }} decided</span>
-                    <v-progress-linear :model-value="progress" color="success" bg-color="border" bg-opacity="1" height="6" class="progress"
-                        :aria-label="`${decided.length} of ${decided.length + waiting} decided`" />
-                    <v-btn variant="text" :ripple="false" class="link" @click="hide">Hide for now</v-btn>
-                </div>
+            <div class="d-flex flex-wrap align-center ga-3">
+                <span class="text-body-2 text-muted">{{ decided.length }} of {{ decided.length + waiting }} decided</span>
+                <v-progress-linear :model-value="progress" color="success" bg-color="border" bg-opacity="1" height="6" class="progress"
+                    :aria-label="`${decided.length} of ${decided.length + waiting} decided`" />
             </div>
-            <p class="intro">
-                Most names and companies are matched by themselves. These are the ones that aren’t guessed. Until you
-                choose, the trades they touch show <strong>Not checked</strong> instead of links. A choice never changes a
-                trade: it only decides which records are read.
-            </p>
 
             <v-alert v-if="store.saveError" type="warning" variant="tonal" density="compact" role="alert">{{ store.saveError }}</v-alert>
             <div v-if="store.lastChoice" class="say say--good d-flex flex-wrap align-baseline ga-3" role="status">
@@ -186,7 +170,8 @@ import { shortDate } from '@/composables/budgetFormat'
 import { type CongressReview, type ReviewCandidate, type ReviewClient, seat } from '@/services/congressTrades.service'
 import { type ReviewTab, useCongressTradesStore } from '@/store/congressTrades'
 
-const props = defineProps<{ review: CongressReview }>()
+const props = defineProps<{ review: CongressReview, tab?: ReviewTab | null }>()
+const emit = defineEmits<{ 'update:tab': [tab: ReviewTab] }>()
 const store = useCongressTradesStore()
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
@@ -243,18 +228,6 @@ const decided = computed<Decided[]>(() => [
 
 const visible = computed(() => waiting.value > 0 || decided.value.length > 0 || props.review.billChecks.length > 0)
 
-// Collapsed when the person hid it, or when nothing waits until they ask to see their choices
-const opened = ref(false)
-const collapsed = computed(() => store.reviewHidden || (waiting.value === 0 && !opened.value))
-const show = () => {
-  opened.value = true
-  store.hideReview(false)
-}
-const hide = () => {
-  opened.value = false
-  store.hideReview(true)
-}
-
 const progress = computed(() => {
   const total = decided.value.length + waiting.value
   return total ? decided.value.length / total * 100 : 100
@@ -268,18 +241,16 @@ const tabs = computed(() => [
 ])
 
 const firstWaiting = (): ReviewTab => props.review.members.length ? 'who' : waitingClients.value.length ? 'names' : 'decided'
-const tab = ref<ReviewTab>(firstWaiting())
+// The tab the address names ("Choose it in Needs your choice" on a trade), else the first with something waiting
+const tab = ref<ReviewTab>(props.tab ?? firstWaiting())
 const page = ref(1)
-watch(tab, () => {
+watch(tab, value => {
   page.value = 1
   asking.value = false
+  emit('update:tab', value)
 })
-
-// "Choose it in Needs your choice" on a trade opens the right tab
-watch(() => store.reviewTab, requested => {
-  if (!requested) return
-  tab.value = requested
-  store.reviewTab = null
+watch(() => props.tab, value => {
+  if (value && value !== tab.value) tab.value = value
 })
 
 const current = computed<unknown[]>(() => tab.value === 'who' ? props.review.members
@@ -329,11 +300,6 @@ const other = (c: ReviewClient, approve: boolean) => !!store.saving && store.sav
 </script>
 
 <style scoped>
-.intro {
-    max-width: 78ch;
-    line-height: 1.55;
-}
-
 .progress {
     width: 140px;
     flex: none;

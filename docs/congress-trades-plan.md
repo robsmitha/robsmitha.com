@@ -145,6 +145,39 @@ migration and no new settings.
 - **Host:** `ListCongressTrades` passes `size`, `q`, `since`, `mine`, `linked`, `slug` and `on`.
   `SaveLobbyingClientMatches` is new.
 
+### Split into pages (built 2026-12-21, on `feature/congress-pages`)
+
+The owner found `/markets/congress` long and hard to take in: nine sections on one page. It was split, agreed from a
+mockup canvas (artifact "Congress pages split"). Only robsmitha.com changed. There is no Elysian or host change and
+no migration: each page reads one of the three calls the store already made.
+
+- **The menu.** "Congress trades" left the Markets list. Congress is a section of its own under Markets, with five
+  pages: Overview, Trades, Links, Votes & bills, and Choices (the page is titled "Needs your choice"; the menu says
+  less so the count fits). Choices shows a count of what waits, read by the layout once (`ensureReview`). On a phone
+  the Markets tabs have one "Congress" tab, and a Congress page adds a second row of tabs for the five.
+- **Overview** (`/markets/congress`, `MarketsCongress.vue`): the "as of" dates, a box saying how many choices wait,
+  the person's stocks (four filings, then "See all N filings in Trades", which opens Trades with `?mine=1`), Most
+  traded (a ticker now opens Trades searched for it, `?q=NVDA`, instead of the stock's page), Disclosed on time, the
+  three strongest links with "See all", and a card for each other page.
+- **Trades** (`/markets/congress/trades`): the trades table, alone. Its filters are in the address (`q`, `chamber`,
+  `type=bought|sold`, `days=30|365|all`, `mine=1`, `linked=1`, `page`, `size`; only what differs from the default),
+  written with `replace` so each filter isn't a step in history, and read back on Back. "Show that filing" isn't kept
+  in the address. The trades are read fresh on each visit.
+- **Links** (`/markets/congress/links`): every link, 20 at a time, with a filter for lobbying or committees (from each
+  link's `kind`, in the page). "How links are made" is a panel beside the list instead of a closed details box.
+- **Votes & bills** (`/markets/congress/votes`): the stock-trading bills as cards, and the latest votes with a
+  chamber filter (in the page). "Members on this page" now reads "Members with disclosed trades", which is what the
+  list is (`StockBillsAsync`).
+- **Needs your choice** (`/markets/congress/review`): the review, always open; "Hide for now" is gone. The open tab
+  is in the address (`?tab=names`), and "Choose it in Needs your choice" on a trade opens that page on that tab.
+- **The store:** `ensurePage()` reuses the shared sections for five minutes, so moving between Overview, Links and
+  Votes doesn't ask again. A choice still reloads the review and the sections. `waiting` is the count from the review
+  once it's loaded, else the sections' `waiting`.
+- **Checked:** `yarn build`, `yarn lint:theme`, ESLint on the files touched. In a local preview with made-up data and
+  sign-in stubbed (not committed): each page, the menu and its count, `?mine=1` and `?q=NVDA` arriving from Overview,
+  a filter writing the address and Back restoring it, "Choose it" opening the right tab, the tab writing the address,
+  the Links and Votes filters, and the two rows of tabs at phone width. Not checked signed in, or with real data.
+
 ---
 
 ## Do this first, before the mock goes in

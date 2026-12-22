@@ -1,6 +1,7 @@
-<!-- Markets › Congress trades (docs/congress-trades-plan.md): members' stock trades as they disclosed them, and what
-     ties each to the public record. Facts and dates only: no scores, no ranking of members, nothing said about why.
-     Declared in router/index.ts at /markets/congress, not under pages/, so it gets the markets layout once. -->
+<!-- Markets › Congress › Overview (docs/congress-trades-plan.md, "Split into pages"): what's new for the person at a
+     glance. Their stocks, the most traded, how many filed on time, how many choices wait, and the newest links, each
+     leading to the page that has all of it. Facts and dates only: no scores, no ranking of members, nothing said about
+     why. Declared in router/index.ts at /markets/congress, not under pages/, so it gets the markets layout once. -->
 <template>
     <MoneyPage title="Congress trades" :error="store.pageError" :loading="!page && !store.pageError">
         <!-- In the header, so it shows before anything loads and above the fold on a phone -->
@@ -19,9 +20,16 @@
             <p class="dim mt-n4">{{ asOfLine }}</p>
             <LdaCitation :retrieved-at="page.asOf.lobbying" class="mt-n6" />
 
-            <CongressReview v-if="store.review" :review="store.review" />
-
-            <CongressTradesTable :limit-days="page.onTime.limitDays" :as-of-trades="page.asOf.trades" />
+            <section v-if="store.waiting" class="panel" aria-labelledby="waiting">
+                <div class="d-flex flex-wrap align-center ga-4">
+                    <span class="big-count" aria-hidden="true">{{ store.waiting }}</span>
+                    <div class="flex-grow-1">
+                        <h2 id="waiting">{{ plural(store.waiting, 'choice waits', 'choices wait') }} for you</h2>
+                        <p class="dim">Until you choose, the trades they touch show “Not checked” instead of links.</p>
+                    </div>
+                    <v-btn color="primary" variant="outlined" class="text-none" to="/markets/congress/review">Make the choices</v-btn>
+                </div>
+            </section>
 
             <div class="cols">
                 <section class="panel" aria-labelledby="yours">
@@ -30,10 +38,13 @@
                         <span class="dim">Disclosed in the last 90 days</span>
                     </div>
                     <ul v-if="page.owned.length" class="plain">
-                        <CongressTradeGroup v-for="g in page.owned" :key="`${g.member.slug}:${g.disclosureDate}`" :group="g" />
+                        <CongressTradeGroup v-for="g in page.owned.slice(0, OWNED)" :key="`${g.member.slug}:${g.disclosureDate}`" :group="g" />
                     </ul>
                     <p v-else-if="page.hasStocks" class="dim">No member disclosed a trade in what you hold or watch.</p>
                     <p v-else class="dim">You don’t hold or watch any stocks yet. <router-link to="/markets/watch">Add some to your watch list</router-link>.</p>
+                    <router-link v-if="page.owned.length" :to="{ path: '/markets/congress/trades', query: { mine: '1' } }" class="font-weight-bold">
+                        {{ page.owned.length > OWNED ? `See all ${page.owned.length} filings in Trades` : 'See them in Trades' }}
+                    </router-link>
                 </section>
 
                 <div class="col">
@@ -49,7 +60,7 @@
                             <tbody>
                                 <tr v-for="m in page.mostTraded" :key="m.ticker">
                                     <td>
-                                        <router-link :to="stockPath(m.ticker)" class="sym-link font-weight-bold">{{ m.ticker }}</router-link>
+                                        <router-link :to="tradesOf(m.ticker)" class="sym-link font-weight-bold" :aria-label="`${m.ticker}: its trades`">{{ m.ticker }}</router-link>
                                         <span v-if="m.held || m.watching" class="tag ml-2">{{ m.held ? 'You hold it' : 'Watching' }}</span>
                                     </td>
                                     <td class="num">{{ m.members }}</td>
@@ -59,6 +70,7 @@
                             </tbody>
                         </table>
                         <p v-else class="dim">None in the last 90 days.</p>
+                        <p v-if="page.mostTraded.length" class="dim">A ticker opens its trades.</p>
                     </section>
 
                     <section class="panel" aria-labelledby="ontime">
@@ -82,96 +94,54 @@
                 </div>
             </div>
 
-            <section class="panel" aria-labelledby="meet">
+            <section class="panel" aria-labelledby="newest">
                 <div class="panel-head">
-                    <h2 id="meet">Where trades and votes meet</h2>
-                    <span class="dim">Last 90 days</span>
+                    <h2 id="newest">Where trades and votes meet</h2>
+                    <router-link v-if="page.links.length" to="/markets/congress/links" class="font-weight-bold">
+                        {{ page.links.length > NEWEST ? `See all ${page.links.length}` : 'See them with how they’re made' }}
+                    </router-link>
                 </div>
                 <ul v-if="page.links.length" class="plain d-flex flex-column ga-4">
-                    <li v-for="(row, i) in page.links" :key="i">
-                        <div class="d-flex flex-wrap align-baseline ga-2 mb-1">
-                            <router-link v-if="row.member.bioguide" :to="memberPath(row.member.bioguide)" class="font-weight-bold">{{ row.member.name }}</router-link>
-                            <router-link :to="stockPath(row.trade.ticker)" class="sym-link font-weight-bold">{{ row.trade.ticker }}</router-link>
-                            <span class="text-body-2 text-muted">{{ tradeType(row.trade.type) }} {{ row.trade.amountRange }}, {{ fullDate(row.trade.transactionDate) }}</span>
-                        </div>
-                        <CongressRelated :related="{ state: 'links', reason: null, links: [row.link] }" />
+                    <li v-for="(row, i) in page.links.slice(0, NEWEST)" :key="i">
+                        <CongressLinkRow :row="row" />
                     </li>
                 </ul>
                 <p v-else class="dim">None found yet. Links need the member matched, the company’s lobbying client chosen, and the votes and reports loaded.</p>
-                <details>
-                    <summary class="text-body-2">How links are made</summary>
-                    <div class="d-flex flex-column ga-2 mt-2 text-body-2">
-                        <p>A link is a fact on the record, never a reason for a trade. A trade can be a spouse’s, a child’s or made by a broker, and a lobbying report covers a whole quarter.</p>
-                        <p><strong>Lobbying:</strong> the company’s lobbying report for a quarter near the trade names a bill, the number fits the bill’s title, and the member voted on that bill (or the same bill under another number). Reports naming fewer bills come first. When the vote was within 30 days of the trade, the days between are shown.</p>
-                        <p><strong>Committees:</strong> on the trade date the member sat on a committee covering the company’s industry, by this list:</p>
-                        <ul class="plain">
-                            <li v-for="c in page.coverage" :key="c.industry" class="text-muted">{{ c.industry }}: {{ c.committees.join('; ') }}</li>
-                        </ul>
-                    </div>
-                </details>
             </section>
 
-            <div class="cols">
-                <section class="panel" aria-labelledby="bills">
-                    <div class="panel-head">
-                        <h2 id="bills">Bills on members trading stock</h2>
-                    </div>
-                    <div v-for="b in page.stockTradingBills" :key="b.bill" class="bill">
-                        <div>
-                            <a v-if="billLink(b.url)" :href="b.url!" target="_blank" rel="noopener noreferrer" class="font-weight-bold">{{ b.bill }}</a>
-                            <span v-else class="font-weight-bold">{{ b.bill }}</span>
-                            <span class="text-body-2"> {{ b.title }}</span>
-                        </div>
-                        <small class="d-block text-muted">{{ b.status ?? 'No roll call vote yet' }}</small>
-                        <div v-for="v in b.votes" :key="`${v.vote.chamber}${v.vote.number}`" class="mt-1 text-body-2">
-                            <span class="text-muted">{{ voteLabel(v.vote) }}, {{ fullDate(v.vote.date) }}: {{ v.vote.result ?? '—' }}, {{ v.yes }} yes, {{ v.no }} no.</span>
-                            <template v-if="v.members.length">
-                                Members on this page:
-                                <template v-for="(m, n) in v.members" :key="m.bioguide">
-                                    <router-link :to="memberPath(m.bioguide)">{{ m.name }}</router-link> {{ m.cast }}{{ n < v.members.length - 1 ? ', ' : '' }}
-                                </template>
-                            </template>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="panel" aria-labelledby="latest">
-                    <div class="panel-head">
-                        <h2 id="latest">Latest votes</h2>
-                        <span class="dim">Both chambers</span>
-                    </div>
-                    <div v-for="v in page.latestVotes" :key="`${v.vote.chamber}${v.vote.congress}${v.vote.session}${v.vote.number}`" class="ln">
-                        <div>
-                            <span class="text-high-emphasis">{{ v.vote.question }}</span>
-                            <small>
-                                <template v-if="v.bill">
-                                    <a v-if="billLink(v.billUrl)" :href="v.billUrl!" target="_blank" rel="noopener noreferrer">{{ v.bill }}</a>
-                                    <template v-else>{{ v.bill }}</template><template v-if="v.billTitle">, {{ v.billTitle }}</template> ·
-                                </template>
-                                {{ v.vote.result ?? '—' }}, {{ v.yes }} yes, {{ v.no }} no
-                            </small>
-                        </div>
-                        <span class="text-body-2 text-muted text-no-wrap">
-                            <a v-if="voteLink(v.vote.url)" :href="v.vote.url!" target="_blank" rel="noopener noreferrer">{{ v.vote.chamber === 'senate' ? 'Senate' : 'House' }}, {{ shortDate(v.vote.date) }}</a>
-                            <template v-else>{{ v.vote.chamber === 'senate' ? 'Senate' : 'House' }}, {{ shortDate(v.vote.date) }}</template>
-                        </span>
-                    </div>
-                    <p v-if="!page.latestVotes.length" class="dim">Votes come in through the day. The first are on their way.</p>
-                </section>
-            </div>
+            <nav class="more" aria-label="More about Congress">
+                <router-link to="/markets/congress/trades" class="more-card">
+                    <span class="font-weight-bold">Trades</span>
+                    <span class="text-body-2 text-muted">Every trade, searchable and filtered, each read out in words.</span>
+                </router-link>
+                <router-link to="/markets/congress/links" class="more-card">
+                    <span class="font-weight-bold">Links</span>
+                    <span class="text-body-2 text-muted">Where a trade meets a vote, a committee seat or a company’s lobbying.</span>
+                </router-link>
+                <router-link to="/markets/congress/votes" class="more-card">
+                    <span class="font-weight-bold">Votes &amp; bills</span>
+                    <span class="text-body-2 text-muted">Bills on members trading stock, and the latest votes in both chambers.</span>
+                </router-link>
+            </nav>
         </template>
     </MoneyPage>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { shortDate } from '@/composables/budgetFormat'
-import { billLink, fullDate, memberPath, tradeType, voteLabel, voteLink } from '@/services/congressTrades.service'
-import { stockPath } from '@/services/investments.service'
 import { useCongressTradesStore } from '@/store/congressTrades'
+
+/** How many of the person's filings and of the links show here; their pages have the rest */
+const OWNED = 4
+const NEWEST = 3
 
 const store = useCongressTradesStore()
 const page = computed(() => store.page)
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+/** The trades table, searched for one stock */
+const tradesOf = (ticker: string) => ({ path: '/markets/congress/trades', query: { q: ticker } })
 
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'not yet'
 const asOfLine = computed(() => {
@@ -180,12 +150,41 @@ const asOfLine = computed(() => {
   return `Trades as of ${when(a.trades)} · votes as of ${when(a.houseVotes ?? a.senateVotes)} · committees as of ${when(a.committees)} · lobbying as of ${when(a.lobbying)}`
 })
 
-onMounted(() => store.load())
+onMounted(() => store.ensurePage())
 </script>
 
 <style scoped>
-.bill + .bill {
-    padding-top: 12px;
-    border-top: 1px solid rgb(var(--v-theme-border));
+.big-count {
+    min-width: 36px;
+    padding: 0 8px;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 36px;
+    text-align: center;
+    color: rgb(var(--v-theme-on-primary));
+    background: rgb(var(--v-theme-primary));
+}
+
+.more {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.more-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 18px 20px;
+    color: rgb(var(--v-theme-on-surface));
+    text-decoration: none;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
+}
+
+.more-card:hover,
+.more-card:focus-visible {
+    border-color: rgb(var(--v-theme-primary));
 }
 </style>
