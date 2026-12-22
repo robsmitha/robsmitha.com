@@ -32,6 +32,7 @@ declare module 'vue' {
     CommitActivity: typeof import('./src/components/Repo/CommitActivity.vue')['default']
     Commits: typeof import('./src/components/Repo/Commits.vue')['default']
     CongressFeed: typeof import('./src/components/Congress/CongressFeed.vue')['default']
+    CongressLinkRow: typeof import('./src/components/Financial/CongressLinkRow.vue')['default']
     CongressRelated: typeof import('./src/components/Financial/CongressRelated.vue')['default']
     CongressReview: typeof import('./src/components/Financial/CongressReview.vue')['default']
     CongressTradeGroup: typeof import('./src/components/Financial/CongressTradeGroup.vue')['default']

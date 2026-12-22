@@ -49,10 +49,36 @@ const routes = [
     component: () => import('@/views/MarketsCalendar.vue'),
     meta: { layout: 'markets' },
   },
+  // Congress (docs/congress-trades-plan.md, "Split into pages"): the overview, and a page each for the trades, the links,
+  // the votes and bills, and the choices that wait
   {
     path: '/markets/congress',
     name: 'markets-congress',
     component: () => import('@/views/MarketsCongress.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/congress/trades',
+    name: 'markets-congress-trades',
+    component: () => import('@/views/MarketsCongressTrades.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/congress/links',
+    name: 'markets-congress-links',
+    component: () => import('@/views/MarketsCongressLinks.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/congress/votes',
+    name: 'markets-congress-votes',
+    component: () => import('@/views/MarketsCongressVotes.vue'),
+    meta: { layout: 'markets' },
+  },
+  {
+    path: '/markets/congress/review',
+    name: 'markets-congress-review',
+    component: () => import('@/views/MarketsCongressReview.vue'),
     meta: { layout: 'markets' },
   },
   {

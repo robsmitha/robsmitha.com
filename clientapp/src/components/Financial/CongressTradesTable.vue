@@ -1,16 +1,9 @@
 <!-- Every trade members disclosed, one row each, a page at a time (docs/congress-trades-plan.md, "The page, easier to
      read"): a search, filters, numbered pages, and the chosen trade read out in words beside the table. On a narrow
-     screen each trade is a card written as a sentence, opening in place. Elysian filters and counts; the page shows. -->
+     screen each trade is a card written as a sentence, opening in place. Elysian filters and counts; the page shows.
+     It has /markets/congress/trades to itself, which titles it and keeps its filters in the address. -->
 <template>
-    <section id="trades" ref="root" class="panel" aria-labelledby="trades-title">
-        <div class="panel-head">
-            <h2 id="trades-title">Stock trades</h2>
-            <span class="dim">Newest disclosure first</span>
-        </div>
-        <p class="dim">
-            Each row is one trade a member reported: who, what, which stock and when. Choose one to read it in words, with
-            what it’s tied to in the public record.
-        </p>
+    <section id="trades" ref="root" class="panel" aria-label="Stock trades, newest disclosure first">
 
         <div class="d-flex flex-column ga-3">
             <v-text-field v-model="search" label="Search a member or a stock" placeholder="A member’s name, a company or a ticker"
@@ -175,6 +168,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { shortDate } from '@/composables/budgetFormat'
 import { seat, type TradeRow, tradeType } from '@/services/congressTrades.service'
@@ -183,6 +177,7 @@ import { DEFAULT_FILTER, type ReviewTab, useCongressTradesStore } from '@/store/
 defineProps<{ limitDays: number, asOfTrades: string | null }>()
 
 const store = useCongressTradesStore()
+const router = useRouter()
 const display = useDisplay()
 // The table needs room beside the read-out, so the space the section has decides, not the window: the money
 // drawer takes some of it. Until the first measure, the window size guesses.
@@ -210,6 +205,13 @@ watch(search, value => {
         const text = (value ?? '').trim()
         if (text !== store.filter.search) store.setFilter({ search: text, filing: null })
     }, 350)
+})
+// The address can change the search too (Back, or a link to a stock's trades): the box shows it
+watch(() => store.filter.search, text => {
+    if (text !== (search.value ?? '').trim()) {
+        clearTimeout(typing)
+        search.value = text
+    }
 })
 
 const setDays = (v: number | string) => store.setFilter({ days: v === 30 || v === 90 || v === 365 ? v : null })
@@ -285,11 +287,8 @@ const showFiling = (r: TradeRow) => {
     store.setFilter({ filing: { slug: r.member.slug, name: r.member.name, on: r.trade.disclosureDate }, search: '' })
 }
 
-const choose = async (tab: ReviewTab) => {
-    store.openReview(tab)
-    await nextTick()
-    document.querySelector('#review')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
+/** "Choose it in Needs your choice": that page, on the tab with the choice */
+const choose = (tab: ReviewTab) => router.push({ path: '/markets/congress/review', query: { tab } })
 
 </script>
 
