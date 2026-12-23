@@ -96,7 +96,6 @@ declare module 'vue' {
     SignalRow: typeof import('./src/components/Financial/SignalRow.vue')['default']
     Starred: typeof import('./src/components/Home/Starred.vue')['default']
     SynapseNetwork: typeof import('./src/components/Home/SynapseNetwork.vue')['default']
-    TechStrip: typeof import('./src/components/Home/TechStrip.vue')['default']
     TrackedBillNotes: typeof import('./src/components/Congress/TrackedBillNotes.vue')['default']
     TransactionDetail: typeof import('./src/components/Financial/TransactionDetail.vue')['default']
     UnDraw: typeof import('./src/components/_helpers/UnDraw/UnDraw.vue')['default']

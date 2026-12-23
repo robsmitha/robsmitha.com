@@ -12,8 +12,6 @@ meta:
     :stats="stats"
   />
 
-  <TechStrip />
-
   <v-container class="landing">
     <section id="about" class="landing-section">
       <SectionHeading index="01" title="About" />
