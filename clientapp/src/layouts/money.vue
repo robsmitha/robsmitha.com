@@ -20,7 +20,7 @@
     </nav>
   </v-navigation-drawer>
 
-  <v-main>
+  <v-main class="money-main">
     <nav v-if="mobile" aria-label="Money" class="money-tabs">
       <v-tabs :model-value="active" color="primary" show-arrows>
         <v-tab v-for="item in [...main, ...more]" :key="item.to" :value="item.to" :to="item.to">
@@ -31,7 +31,7 @@
     <router-view />
 
     <!-- Inside v-main, which is padded for the drawer, so the drawer doesn't cover the footer's left edge -->
-    <DefaultFooter />
+    <DefaultFooter class="mt-auto" />
   </v-main>
 
   <AssistantDrawer />
@@ -72,7 +72,42 @@ const active = computed(() => [...main, ...more].find(i => route.path.startsWith
 
 <style scoped>
 .money-drawer {
-  border-right: 1px solid rgb(var(--v-theme-border)) !important;
+  border-right: 0 !important;
+}
+
+/* The menu scrolls on a short screen. The site's scrollbar has a grey track, which showed as a light strip down the
+   navy drawer's edge, so the drawer gets its own: navy, with the handle shown only while the pointer is on the menu. */
+.money-drawer :deep(.v-navigation-drawer__content) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent rgb(var(--v-theme-inverse));
+}
+
+.money-drawer:hover :deep(.v-navigation-drawer__content) {
+  scrollbar-color: rgba(var(--v-theme-inverse-ink), 0.25) rgb(var(--v-theme-inverse));
+}
+
+.money-drawer :deep(.v-navigation-drawer__content)::-webkit-scrollbar {
+  width: 6px;
+}
+
+.money-drawer :deep(.v-navigation-drawer__content)::-webkit-scrollbar-track {
+  background: rgb(var(--v-theme-inverse));
+}
+
+.money-drawer :deep(.v-navigation-drawer__content)::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: transparent;
+}
+
+.money-drawer:hover :deep(.v-navigation-drawer__content)::-webkit-scrollbar-thumb {
+  background: rgba(var(--v-theme-inverse-ink), 0.25);
+}
+
+/* A short page still puts the footer at the bottom of the window, so no page color shows under it beside the
+   full-height drawer */
+.money-main {
+  display: flex;
+  flex-direction: column;
 }
 
 .drawer-divider {
