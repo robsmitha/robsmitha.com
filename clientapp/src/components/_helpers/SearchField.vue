@@ -9,7 +9,7 @@
         </template>
         <template v-else-if="!auth.hasValidAccessToken">
             <span class="text-body-2 text-muted">Authorize robsmitha.com on GitHub to access a higher rate limit.</span>
-            <v-btn size="small" color="rule" variant="flat" class="ml-2" prepend-icon="mdi-github" @click="emit('authorize', search)">
+            <v-btn size="small" color="primary" variant="flat" class="ml-2" prepend-icon="mdi-github" @click="emit('authorize', search)">
                 Authorize
             </v-btn>
         </template>

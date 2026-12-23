@@ -13,7 +13,7 @@
 
             <div class="pa-5">
                 <h3 class="font-display text-h6 font-weight-bold mb-1">Rob Smitha</h3>
-                <p class="font-mono text-caption text-subtle mb-4">Full-stack software engineer</p>
+                <p class="text-body-2 text-subtle mb-4">Full-stack software engineer</p>
 
                 <ul class="facts mb-5">
                     <li v-for="f in facts" :key="f.text" class="d-flex align-center ga-3">
@@ -32,8 +32,6 @@
                         target="_blank"
                         rel="noopener noreferrer"
                         variant="outlined"
-                        color="rule"
-                        rounded="0"
                     ></v-btn>
                 </div>
             </div>
@@ -95,18 +93,28 @@ const skills = [
 </script>
 
 <style scoped>
+/* One card: the profile on the left, the bio on the right */
 .about {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 4rem;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 3rem;
     align-items: start;
+    padding: 2rem;
+    border-radius: 20px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
+}
+
+.v-theme--portfolioLight .about {
+    box-shadow: 0 1px 2px rgba(var(--v-theme-inverse), 0.05);
 }
 
 .profile {
     position: sticky;
     top: 88px;
-    border: 1px solid rgb(var(--v-theme-rule));
-    background: rgb(var(--v-theme-surface));
+    border-radius: 16px;
+    overflow: hidden;
+    background: rgb(var(--v-theme-surface-raised));
 }
 
 /* The illustration has a white background, so it fills the top of the card edge to edge. */
@@ -116,7 +124,6 @@ const skills = [
     height: auto;
     aspect-ratio: 1;
     object-fit: cover;
-    border-bottom: 1px solid rgb(var(--v-theme-rule));
 }
 
 .facts {
@@ -160,7 +167,8 @@ const skills = [
 @media (max-width: 960px) {
     .about {
         grid-template-columns: 1fr;
-        gap: 2.5rem;
+        gap: 2rem;
+        padding: 1.25rem;
     }
 
     .profile {

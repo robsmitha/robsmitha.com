@@ -111,7 +111,8 @@ const ashParticles = computed(() => {
 <style scoped>
 .repo-card {
   cursor: pointer;
-  border: 1px solid rgb(var(--v-theme-rule));
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 20px;
   transition: background-color 0.15s ease;
 }
 

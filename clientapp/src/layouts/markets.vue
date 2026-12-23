@@ -5,18 +5,18 @@
 <template>
   <DefaultBar />
 
-  <v-navigation-drawer v-if="!mobile" permanent location="left" color="surface" width="216" class="markets-drawer">
+  <v-navigation-drawer v-if="!mobile" permanent location="left" color="inverse" width="216" class="markets-drawer">
     <nav aria-label="Markets">
-      <p class="drawer-label font-mono text-caption text-uppercase text-medium-emphasis px-6 pt-5 mb-0">Markets</p>
+      <p class="drawer-label text-caption px-6 pt-5 mb-0">Markets</p>
       <v-list nav class="px-2 pt-1">
         <v-list-item v-for="item in pages" :key="item.to" :to="item.to" :active="active === item.to" :prepend-icon="item.icon"
-          :title="item.title" color="primary" />
+          :title="item.title" color="inverse-accent" />
       </v-list>
-      <v-divider class="mx-4 my-2" />
-      <p id="congress-label" class="drawer-label font-mono text-caption text-uppercase text-medium-emphasis px-6 pt-2 mb-0">Congress</p>
+      <v-divider class="mx-4 my-2 drawer-divider" />
+      <p id="congress-label" class="drawer-label text-caption px-6 pt-2 mb-0">Congress</p>
       <v-list nav class="px-2 pt-1" aria-labelledby="congress-label">
         <v-list-item v-for="item in congress" :key="item.to" :to="item.to" :active="active === item.to" :prepend-icon="item.icon"
-          :title="item.title" color="primary">
+          :title="item.title" color="inverse-accent">
           <template v-if="item.to === REVIEW && trades.waiting" #append>
             <span class="count" :aria-label="`${trades.waiting} waiting`">{{ trades.waiting }}</span>
           </template>
@@ -108,13 +108,19 @@ onMounted(() => trades.ensureReview())
   border-right: 1px solid rgb(var(--v-theme-border)) !important;
 }
 
+.drawer-divider {
+  border-color: rgba(var(--v-theme-inverse-ink), 0.14) !important;
+}
+
 .drawer-label {
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: rgb(var(--v-theme-inverse-muted));
 }
 
 .count {
   min-width: 20px;
   padding: 0 6px;
+  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 20px;

@@ -1,7 +1,6 @@
 <template>
-    <!-- Swiss section heading: a strong rule, the section number in mono, then a tight display title. -->
-    <div class="section-heading mb-10">
-        <span class="section-index font-mono text-primary">{{ index }}</span>
+    <!-- A section title. The index is still accepted so existing pages don't need changing, but it isn't shown. -->
+    <div class="section-heading mb-8">
         <h2 class="section-title font-display">{{ title }}</h2>
     </div>
 </template>
@@ -17,20 +16,13 @@ defineProps({
 .section-heading {
     display: flex;
     align-items: baseline;
-    gap: 1rem;
-    padding-top: 1.25rem;
-    border-top: 2px solid rgb(var(--v-theme-rule));
-}
-
-.section-index {
-    font-size: 0.8125rem;
 }
 
 .section-title {
     margin: 0;
-    font-size: clamp(2rem, 2vw + 1.25rem, 2.75rem);
-    line-height: 1.05;
-    font-weight: 700;
+    font-size: clamp(1.75rem, 1.5vw + 1.25rem, 2.25rem);
+    line-height: 1.1;
+    font-weight: 800;
     color: rgb(var(--v-theme-on-background));
 }
 </style>

@@ -1,8 +1,8 @@
 <template>
-    <!-- A solid inverse block (black in light mode) with a big headline, like the Swiss mockups' contact section.
-         Buttons go in the default slot; white flat/outlined buttons read well on it. -->
+    <!-- A navy block (the inverse theme color) with a big headline. Buttons go in the default slot; inverse-ink
+         flat and outlined buttons read well on it. -->
     <section class="cta-panel">
-        <p v-if="eyebrow" class="cta-eyebrow font-mono mb-4">{{ eyebrow }}</p>
+        <p v-if="eyebrow" class="cta-eyebrow mb-3">{{ eyebrow }}</p>
         <h2 class="cta-title font-display mb-6">{{ titleParts.text }}<span class="cta-dot">{{ titleParts.end }}</span></h2>
         <div class="cta-row">
             <p class="cta-text">{{ text }}</p>
@@ -34,21 +34,23 @@ const titleParts = computed(() => {
 
 <style scoped>
 .cta-panel {
-    padding: 4.5rem 3rem 3.5rem;
+    padding: 3.5rem 3rem 3rem;
+    border-radius: 24px;
     background: rgb(var(--v-theme-inverse));
     color: rgb(var(--v-theme-inverse-ink));
 }
 
 .cta-eyebrow {
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
     color: rgb(var(--v-theme-inverse-accent));
 }
 
 .cta-title {
     margin: 0;
-    font-size: clamp(2.5rem, 5vw + 1rem, 5.5rem);
-    line-height: 0.95;
-    letter-spacing: -0.05em;
+    font-size: clamp(2.25rem, 3vw + 1rem, 3.75rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
     font-weight: 800;
     text-wrap: balance;
 }
@@ -73,6 +75,11 @@ const titleParts = computed(() => {
     color: rgb(var(--v-theme-inverse-muted));
 }
 
+/* The theme gives outlined buttons a soft grey edge, which is too dark on navy */
+.cta-actions :deep(.v-btn--variant-outlined) {
+    border-color: rgba(var(--v-theme-inverse-ink), 0.4);
+}
+
 .cta-actions {
     display: flex;
     flex-wrap: wrap;
@@ -81,7 +88,8 @@ const titleParts = computed(() => {
 
 @media (max-width: 600px) {
     .cta-panel {
-        padding: 3rem 1.25rem 2.5rem;
+        padding: 2.5rem 1.25rem 2rem;
+        border-radius: 20px;
     }
 }
 </style>

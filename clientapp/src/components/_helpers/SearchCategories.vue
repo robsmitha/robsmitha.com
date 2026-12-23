@@ -17,7 +17,7 @@
                     @click="emit('category-selected', subCategory)"
                 >
                     <span class="d-flex align-center justify-space-between mb-6">
-                        <v-avatar size="28" color="surface-raised" rounded="0" class="category-icon">
+                        <v-avatar size="28" color="surface-raised" rounded="lg" class="category-icon">
                             <Devicon v-if="iconFor(subCategory.description).icon" :icon="iconFor(subCategory.description).icon" />
                             <Devicon v-else :file-name="iconFor(subCategory.description).fileName" />
                         </v-avatar>
@@ -41,7 +41,7 @@ const emit = defineEmits(['category-selected'])
 
 // Pick a logo from the query's qualifiers: language:vue -> Vue, extension:cshtml -> Razor.
 function iconFor(query: string): { icon?: string, fileName?: string } {
-    if (/React/.test(query)) return { icon: 'react' }
+    if (/\bReact\b/.test(query)) return { icon: 'react' }
     const language = /language:(\S+)/.exec(query)?.[1]
     if (language) return { icon: language === 'csharp' ? 'c#' : language }
     const extension = /extension:(\S+)/.exec(query)?.[1]

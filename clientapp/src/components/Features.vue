@@ -1,11 +1,9 @@
 <template>
-    <!-- A ruled grid of the site's live features: letter and package name on top, big title at the bottom. -->
+    <!-- The site's live features as cards: an icon tile, the library behind it, the title and a sentence. -->
     <div class="features">
-        <router-link v-for="(f, i) in enabledFeatures" :key="f.title" :to="f.to" class="feature">
-            <span class="d-flex justify-space-between ga-3 font-mono text-caption text-subtle">
-                <span>{{ String.fromCharCode(65 + i) }}</span>
-                <span>{{ f.subtitle }}</span>
-            </span>
+        <router-link v-for="f in enabledFeatures" :key="f.title" :to="f.to" class="feature" :style="{ '--tone': `var(--v-theme-${f.accent})` }">
+            <span class="feature-icon" aria-hidden="true"><v-icon size="22">{{ f.icon }}</v-icon></span>
+            <span class="feature-lib text-caption text-subtle">{{ f.subtitle }}</span>
             <span class="feature-title font-display">{{ f.title }} <span class="feature-arrow" aria-hidden="true">&rarr;</span></span>
             <span class="text-muted">{{ f.text }}</span>
         </router-link>
@@ -61,36 +59,54 @@ const enabledFeatures = computed(() => features.filter(f => f.enabled))
 <style scoped>
 .features {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    border-top: 1px solid rgb(var(--v-theme-rule));
-    border-left: 1px solid rgb(var(--v-theme-rule));
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
 }
 
 .feature {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
-    min-height: 280px;
-    padding: 1.75rem;
-    border-right: 1px solid rgb(var(--v-theme-rule));
-    border-bottom: 1px solid rgb(var(--v-theme-rule));
-    color: rgb(var(--v-theme-on-background));
+    gap: 0.5rem;
+    padding: 1.5rem;
+    border-radius: 20px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
+    color: rgb(var(--v-theme-on-surface));
     text-decoration: none;
-    transition: background-color 0.15s ease;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.v-theme--portfolioLight .feature {
+    box-shadow: 0 1px 2px rgba(var(--v-theme-inverse), 0.05);
 }
 
 .feature:hover,
 .feature:focus-visible {
-    background: rgb(var(--v-theme-surface-raised));
+    border-color: rgb(var(--v-theme-primary));
+    transform: translateY(-2px);
     outline: none;
 }
 
+.feature-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 0.5rem;
+    border-radius: 12px;
+    color: rgb(var(--tone));
+    background: rgba(var(--tone), 0.12);
+}
+
+.feature-lib {
+    font-weight: 600;
+}
+
 .feature-title {
-    margin-top: auto;
-    font-size: 1.75rem;
+    font-size: 1.375rem;
     font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+    line-height: 1.2;
 }
 
 .feature-arrow {
@@ -104,8 +120,15 @@ const enabledFeatures = computed(() => features.filter(f => f.enabled))
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .feature,
     .feature-arrow {
         transition: none;
+    }
+
+    .feature:hover,
+    .feature:focus-visible,
+    .feature:hover .feature-arrow {
+        transform: none;
     }
 }
 </style>

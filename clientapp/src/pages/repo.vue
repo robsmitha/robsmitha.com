@@ -443,7 +443,7 @@ function getWords(str: string){
     align-items: center;
     gap: 6px;
     padding: 3px 10px;
-    border-radius: 0;
+    border-radius: 999px;
     border: 1px solid rgba(var(--v-theme-hero-ink), 0.2);
     color: rgba(var(--v-theme-hero-ink), 0.85);
 }
@@ -508,7 +508,7 @@ function getWords(str: string){
 
 .hero-bone--title :deep(.v-skeleton-loader__heading) {
     height: 36px;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .hero-bone--line :deep(.v-skeleton-loader__text) {
@@ -521,12 +521,12 @@ function getWords(str: string){
 
 .hero-bone--stat :deep(.v-skeleton-loader__heading) {
     height: 44px;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .hero-bone--button :deep(.v-skeleton-loader__chip) {
     height: 36px;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .bone--bar :deep(.v-skeleton-loader__text) {

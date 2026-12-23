@@ -475,7 +475,7 @@ onMounted(() => {
 .hero-picker {
     color: inherit;
     text-align: left;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .hero-picker-icon {
@@ -496,7 +496,7 @@ onMounted(() => {
 
 .hero-years {
     padding: 3px 10px;
-    border-radius: 0;
+    border-radius: 999px;
     border: 1px solid rgba(var(--v-theme-hero-ink), 0.35);
 }
 

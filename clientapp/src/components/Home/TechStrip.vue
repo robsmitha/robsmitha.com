@@ -1,22 +1,18 @@
 <template>
-    <div class="tech-strip">
+    <section class="tech-strip" aria-labelledby="tech-label">
         <v-container class="landing-width">
-            <figure class="quote">
-                <blockquote class="quote-text font-display">
-                    I work across the stack, from SQL Server and .NET on the back end to Vue and TypeScript in the browser.
-                </blockquote>
-            </figure>
+            <p id="tech-label" class="tech-label">Tools I build with every day</p>
+            <div class="marquee">
+                <ul class="marquee-track">
+                    <!-- The list is rendered twice so the scroll can loop seamlessly. -->
+                    <li v-for="(t, i) in [...tech, ...tech]" :key="`${t.name}-${i}`" :aria-hidden="i >= tech.length">
+                        <span class="logo"><img :src="iconUrl(t.icon)" alt="" width="28" height="28" loading="lazy" /></span>
+                        <span class="name">{{ t.name }}</span>
+                    </li>
+                </ul>
+            </div>
         </v-container>
-        <div class="marquee" aria-label="Technologies I use">
-            <ul class="marquee-track">
-                <!-- The list is rendered twice so the scroll can loop seamlessly. -->
-                <li v-for="(t, i) in [...tech, ...tech]" :key="`${t.name}-${i}`" :aria-hidden="i >= tech.length">
-                    <img :src="iconUrl(t.icon)" alt="" width="32" height="32" loading="lazy" />
-                    <span class="font-mono text-caption">{{ t.name }}</span>
-                </li>
-            </ul>
-        </div>
-    </div>
+    </section>
 </template>
 
 <script setup lang="ts">
@@ -43,43 +39,36 @@ const iconUrl = (path: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon@
 </script>
 
 <style scoped>
-.tech-strip {
-    border-bottom: 1px solid rgb(var(--v-theme-rule));
-}
-
 .landing-width {
-    max-width: 1280px;
-    padding: 4rem 2rem 3rem;
+    max-width: 1200px;
+    padding: 2.5rem 2rem 0;
 }
 
-/* A large pull quote across the full content width. */
-.quote {
-    margin: 0;
-}
-
-.quote-text {
-    margin: 0;
-    font-size: clamp(1.75rem, 3vw + 0.75rem, 3.5rem);
-    line-height: 1.15;
+.tech-label {
+    margin: 0 0 0.875rem;
+    text-align: center;
+    font-size: 0.875rem;
     font-weight: 600;
-    letter-spacing: -0.025em;
-    color: rgb(var(--v-theme-on-background));
-    text-wrap: balance;
+    color: rgb(var(--v-theme-subtle));
 }
 
 .marquee {
     overflow: hidden;
-    border-top: 1px solid rgb(var(--v-theme-border));
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    border-radius: 20px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
+}
+
+.v-theme--portfolioLight .marquee {
+    box-shadow: 0 1px 2px rgba(var(--v-theme-inverse), 0.05);
 }
 
 .marquee-track {
     display: flex;
-    gap: 3.5rem;
+    gap: 0.875rem;
     width: max-content;
     list-style: none;
-    padding: 1.5rem 0;
+    padding: 1.125rem 0;
     margin: 0;
     animation: marquee 50s linear infinite;
 }
@@ -91,31 +80,46 @@ const iconUrl = (path: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon@
 .marquee-track li {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    color: rgb(var(--v-theme-subtle));
+    gap: 0.625rem;
+    padding: 0.375rem 1rem 0.375rem 0.375rem;
+    border-radius: 12px;
+    background: rgb(var(--v-theme-surface-raised));
+    white-space: nowrap;
 }
 
-/* Logos are greyscale to keep the page to one accent; they get their color back on hover */
-.marquee-track img {
-    width: 32px;
-    height: 32px;
-    filter: grayscale(1);
-    opacity: 0.75;
-    transition: filter 0.2s ease, opacity 0.2s ease;
+/* Logos sit on a white tile in both themes, since some of them are dark and would vanish on a dark card */
+.logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgb(var(--v-theme-surface-bright));
 }
 
-.marquee-track li:hover img {
-    filter: none;
-    opacity: 1;
+.v-theme--portfolioDark .logo {
+    background: rgb(var(--v-theme-on-surface));
+}
+
+.logo img {
+    width: 28px;
+    height: 28px;
+}
+
+.name {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: rgb(var(--v-theme-muted));
 }
 
 @keyframes marquee {
-    to { transform: translateX(calc(-50% - 1.75rem)); }
+    to { transform: translateX(calc(-50% - 0.4375rem)); }
 }
 
 @media (max-width: 600px) {
     .landing-width {
-        padding: 3rem 1rem 2rem;
+        padding: 2rem 1rem 0;
     }
 }
 

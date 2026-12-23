@@ -3,18 +3,18 @@
 <template>
   <DefaultBar />
 
-  <v-navigation-drawer v-if="!mobile" permanent location="left" color="surface" width="216" class="money-drawer">
+  <v-navigation-drawer v-if="!mobile" permanent location="left" color="inverse" width="216" class="money-drawer">
     <nav aria-label="Money">
       <v-list nav class="px-2 pt-4">
-        <v-list-item v-for="item in main" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" color="primary">
+        <v-list-item v-for="item in main" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" color="inverse-accent">
           <template v-if="item.to === '/transactions' && transactions.needsLook" #append>
             <span class="count" :aria-label="`${transactions.needsLook} need a look`">{{ transactions.needsLook }}</span>
           </template>
         </v-list-item>
       </v-list>
-      <v-divider class="mx-4 my-2" />
+      <v-divider class="mx-4 my-2 drawer-divider" />
       <v-list nav class="px-2">
-        <v-list-item v-for="item in more" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" color="primary" />
+        <v-list-item v-for="item in more" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" color="inverse-accent" />
         <v-list-item v-if="assistant.available" prepend-icon="mdi-star-four-points-outline" title="Ask the assistant" @click="assistant.toggle(true)" />
       </v-list>
     </nav>
@@ -75,9 +75,14 @@ const active = computed(() => [...main, ...more].find(i => route.path.startsWith
   border-right: 1px solid rgb(var(--v-theme-border)) !important;
 }
 
+.drawer-divider {
+  border-color: rgba(var(--v-theme-inverse-ink), 0.14) !important;
+}
+
 .count {
   min-width: 20px;
   padding: 0 6px;
+  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 20px;

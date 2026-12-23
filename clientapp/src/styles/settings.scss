@@ -5,34 +5,50 @@
  */
 
 // https://vuetifyjs.com/features/sass-variables/`
-// Swiss look: Inter for text, Inter Tight for headings, and square corners on everything. 'pill' is zeroed too so
-// older rounded="pill" buttons go square; 'circle' (avatars) stays round.
+// Calm fintech look: Plus Jakarta Sans for text and headings, and rounded corners. The root radius is 8px, so
+// buttons and fields get 8px and rounded="lg" (cards, through the VCard default in plugins/vuetify.ts) gets 16px.
 @use 'vuetify/settings' with (
-  $body-font-family: ('Inter', 'Roboto', sans-serif),
-  $heading-font-family: ('Inter Tight', 'Inter', 'Roboto', sans-serif),
-  $border-radius-root: 0,
-  $rounded: (
-    'pill': 0,
-  ),
+  $body-font-family: ('Plus Jakarta Sans', 'Roboto', sans-serif),
+  $heading-font-family: ('Plus Jakarta Sans', 'Roboto', sans-serif),
+  $border-radius-root: 8px,
 );
 
 :root {
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
-  --font-display: 'Inter Tight', 'Inter', 'Roboto', sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Roboto', sans-serif;
 }
 
 body {
   -webkit-font-smoothing: antialiased;
 }
 
+// Small labels, counts and dates. These were monospace in the old look; they now use the body font with
+// even-width numbers so columns of figures still line up. Real code (.hljs, <code>, <pre>, <kbd>) stays monospace.
 .font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+code,
+kbd,
+pre,
+.code {
   font-family: var(--font-mono);
 }
 
 // Big, tight headings (page titles, section titles, large figures)
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
+}
+
+// Outlined buttons get a soft grey edge instead of a full-strength line in the text color
+.v-btn--variant-outlined {
+  border-color: rgb(var(--v-theme-rule));
+}
+
+// Button labels keep normal letter spacing; Vuetify spreads them out for its all-caps default
+.v-btn {
+  letter-spacing: normal;
 }
 
 ::selection {

@@ -5,9 +5,8 @@ meta:
 
 <template>
   <HelloWorld
-    title="Code Fast. Dad Faster"
+    title="Code fast. Dad faster"
     badge="Senior Software Engineer at JustFOIA"
-    meta="Full-stack · Public sector SaaS · Since 2016"
     subtitle="Full-stack engineer building fast, accessible web applications for the public sector, from C# and SQL Server on the back end to Vue in the browser."
     :actions="actions"
     :stats="stats"
@@ -43,13 +42,13 @@ meta:
       <SectionHeading index="03" title="Projects" />
 
       <div class="subhead">
-        <h3 class="font-mono text-caption text-primary">Built on this site</h3>
+        <h3 class="text-primary">Built on this site</h3>
         <p class="text-subtle text-body-2">Working features you can try right here.</p>
       </div>
       <Features />
 
       <div class="subhead mt-16">
-        <h3 class="font-mono text-caption text-primary">Open source</h3>
+        <h3 class="text-primary">Open source</h3>
         <p class="text-subtle text-body-2">Recently updated repos on GitHub.</p>
       </div>
       <Repos />
@@ -94,10 +93,10 @@ function yearsSince (year: number, monthIndex = 0, day = 1) {
 
 // A few figures shown under the hero. Experience counts from Jan 1, 2016; JustFOIA from Jun 1, 2020; married Sep 1, 2021.
 const stats = [
-  { value: String(yearsSince(2016)), label: 'years of experience' },
-  { value: String(yearsSince(2020, 5, 1)), label: 'years at JustFOIA' },
-  { value: String(yearsSince(2021, 8, 1)), label: 'years married' },
-  { value: '2018', label: 'graduated from FSU' },
+  { value: String(yearsSince(2016)), label: 'years of experience', icon: 'mdi-code-tags', color: 'primary' },
+  { value: String(yearsSince(2020, 5, 1)), label: 'years at JustFOIA', icon: 'mdi-briefcase-outline', color: 'success' },
+  { value: String(yearsSince(2021, 8, 1)), label: 'years married', icon: 'mdi-heart-outline', color: 'error' },
+  { value: '2018', label: 'graduated from FSU', icon: 'mdi-school-outline', color: 'warning' },
 ]
 </script>
 
@@ -109,7 +108,7 @@ const stats = [
 }
 
 .landing-section {
-  padding: 5rem 0;
+  padding: 4rem 0;
   scroll-margin-top: 64px;
 }
 
@@ -123,9 +122,8 @@ const stats = [
 
 .subhead h3 {
   margin: 0;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
 .subhead p {
