@@ -1,27 +1,46 @@
 <template>
-    <!-- Decoration only: a field of points and links behind the home page hero. Labelled points are tools Rob builds
-         with. The cursor lights up the links near it and sends pulses along them. Colors come from the theme, so it
-         redraws when light/dark changes, and it stands still (no animation loop) when the device asks for reduced
-         motion. -->
+    <!-- A field of points and links behind the home page hero. The larger points are the logos of the tools Rob builds
+         with; pointing at one shows its name. The cursor lights up the links near it and sends pulses along them.
+         Colors come from the theme, so it redraws when light/dark changes, and it stands still (no animation loop)
+         when the device asks for reduced motion. The canvas is hidden from screen readers, which get the list as text. -->
     <canvas ref="canvas" class="synapse" aria-hidden="true"></canvas>
+    <p class="d-sr-only">Tools I build with: {{ TOOLS.map(t => t.name).join(", ") }}.</p>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTheme } from 'vuetify'
 
-// Each label sits at a home spot, as a fraction of the hero's width and height. The hero keeps clear bands along
-// its top and bottom for them, so they never sit under the headline or the figures.
-const LABELS: [string, number, number][] = [
-    ['C#', 0.10, 0.075], ['.NET', 0.24, 0.06], ['SQL Server', 0.40, 0.08], ['EF Core', 0.57, 0.06], ['Hangfire', 0.72, 0.075], ['Docker', 0.87, 0.06],
-    ['TypeScript', 0.07, 0.92], ['Vue', 0.21, 0.94], ['Vuetify', 0.32, 0.915], ['React', 0.45, 0.94], ['Vite', 0.56, 0.915], ['Azure', 0.66, 0.94],
-    ['Azure DevOps', 0.76, 0.915], ['GitHub Actions', 0.885, 0.94],
+// The logos sit in two rows, one in the band the hero keeps clear above its content and one in the band below, so
+// they never sit under the headline or the figures. x is a fraction of the hero's width; the rows zigzag a little.
+// The files are Devicon's, from the same CDN the site has always loaded them from.
+const TOOLS = [
+    { name: 'C#', icon: 'csharp/csharp-original' },
+    { name: '.NET', icon: 'dotnetcore/dotnetcore-original' },
+    { name: 'SQL Server', icon: 'microsoftsqlserver/microsoftsqlserver-original' },
+    { name: 'TypeScript', icon: 'typescript/typescript-original' },
+    { name: 'Vue', icon: 'vuejs/vuejs-original' },
+    { name: 'Vuetify', icon: 'vuetify/vuetify-original' },
+    { name: 'React', icon: 'react/react-original' },
+    { name: 'Vite', icon: 'vitejs/vitejs-original' },
+    { name: 'Azure', icon: 'azure/azure-original' },
+    { name: 'Azure DevOps', icon: 'azuredevops/azuredevops-original' },
+    { name: 'GitHub Actions', icon: 'githubactions/githubactions-original' },
+    { name: 'Docker', icon: 'docker/docker-original' },
+    { name: 'HTML', icon: 'html5/html5-original' },
+    { name: 'CSS', icon: 'css3/css3-original' },
 ]
+const PER_ROW = 7
+const TOP_Y = 52
+const BOTTOM_Y = 56
+const ZIG = 9
 const DOTS = 100
 const LINK = 140
 const REACH = 180
 
-type Node = { hx: number, hy: number, x: number, y: number, vx: number, vy: number, r: number, ph: number, label: string | null, i: number, flash: number }
+// A logo node has i >= 0 (its place in TOOLS); a plain dot has i = -1. A logo's home is hx across and, for its row,
+// a fixed distance from the top or the bottom (top), so the bands stay the same height however tall the hero is.
+type Node = { hx: number, hy: number, top: boolean, x: number, y: number, vx: number, vy: number, r: number, ph: number, i: number, flash: number }
 type Pulse = { a: Node, b: Node, t: number, speed: number, hops: number }
 
 const canvas = ref<HTMLCanvasElement>()
@@ -35,7 +54,7 @@ let h = 0
 let raf = 0
 let lastSpawn = 0
 const mouse = { x: 0, y: 0, on: false }
-let colors = { line: '0,0,0', lit: '0,0,0', label: '#000', labelLit: '#000', dot: '#000' }
+let colors = { line: '0,0,0', lit: '0,0,0', tile: '#fff', edge: '0,0,0', tag: '#000', tagText: '#fff' }
 let resizeObserver: ResizeObserver | null = null
 const motion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
 
@@ -48,8 +67,31 @@ function rgb (hex: string) {
 
 function readColors () {
     const c = theme.current.value.colors as Record<string, string>
-    colors = { line: rgb(c.subtle), lit: rgb(c.primary), label: c.muted, labelLit: c.primary, dot: c.subtle }
+    // Logos sit on a light tile in both modes, so the dark ones (GitHub Actions, the Vite and SQL Server outlines)
+    // still show on the dark theme. The name tag is the page's text color on its background color.
+    colors = { line: rgb(c.subtle), lit: rgb(c.primary), tile: c['inverse-ink'], edge: rgb(c['on-surface']), tag: c['on-background'], tagText: c.background }
 }
+
+const images = typeof Image === 'undefined'
+    ? []
+    : TOOLS.map(t => {
+        const img = new Image()
+        img.decoding = 'async'
+        img.onload = () => draw()
+        img.src = `https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/${t.icon}.svg`
+        return img
+    })
+
+// Where a logo wants to be right now: its home, swayed a little over time so the rows feel alive
+function home (n: Node, time = 0) {
+    const zig = n.i % 2 ? ZIG : -ZIG
+    const y = n.top ? TOP_Y + zig : h - BOTTOM_Y - zig
+    return { x: n.hx * w + Math.sin(time * 0.0004 + n.ph) * 12, y: y + Math.cos(time * 0.00035 + n.ph) * 5 }
+}
+
+// Every logo on a wide hero; every other one on a narrow one, so the tiles don't crowd
+const shown = (n: Node) => n.i >= 0 && (w >= 960 || n.i % 2 === 0)
+const tileRadius = () => (w >= 600 ? 20 : 16)
 
 // The same layout every visit: a small seeded generator instead of Math.random for where the dots start
 function seed () {
@@ -60,9 +102,12 @@ function seed () {
         t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
         return ((t ^ t >>> 14) >>> 0) / 4294967296
     }
-    nodes = LABELS.map(([label, hx, hy], i) => ({ hx, hy, x: 0, y: 0, vx: 0, vy: 0, r: 3.6, ph: rnd() * 6.28, label, i, flash: 0 }))
+    nodes = TOOLS.map((_, i) => {
+        const col = i % PER_ROW
+        return { hx: (col + 0.6 + (i >= PER_ROW ? -0.1 : 0.1)) / (PER_ROW + 0.2), hy: 0, top: i < PER_ROW, x: 0, y: 0, vx: 0, vy: 0, r: 0, ph: rnd() * 6.28, i, flash: 0 }
+    })
     for (let i = 0; i < DOTS; i++) {
-        nodes.push({ hx: rnd(), hy: rnd(), x: 0, y: 0, vx: (rnd() - 0.5) * 0.3, vy: (rnd() - 0.5) * 0.3, r: 1.1 + rnd() * 1.3, ph: 0, label: null, i: -1, flash: 0 })
+        nodes.push({ hx: rnd(), hy: rnd(), top: false, x: 0, y: 0, vx: (rnd() - 0.5) * 0.3, vy: (rnd() - 0.5) * 0.3, r: 1.1 + rnd() * 1.3, ph: 0, i: -1, flash: 0 })
     }
 }
 
@@ -77,35 +122,42 @@ function resize () {
     el.height = Math.round(ch * dpr)
     ctx = el.getContext('2d')
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const first = !w
+    const ow = w
+    const oh = h
+    w = cw
+    h = ch
     for (const n of nodes) {
-        if (n.label || first) {
+        if (n.i >= 0) {
+            const at = home(n)
+            n.x = at.x
+            n.y = at.y
+        } else if (!ow) {
             n.x = n.hx * cw
             n.y = n.hy * ch
         } else {
-            n.x = n.x / w * cw
-            n.y = n.y / h * ch
+            n.x = n.x / ow * cw
+            n.y = n.y / oh * ch
         }
     }
-    w = cw
-    h = ch
     draw()
 }
 
+// The nodes that take part right now: the dots and the logos shown at this width
+const live = () => nodes.filter(n => n.i < 0 || shown(n))
+
 function fire (a: Node, hops: number) {
-    const near = nodes.filter(n => n !== a && Math.hypot(n.x - a.x, n.y - a.y) < LINK)
+    const near = live().filter(n => n !== a && Math.hypot(n.x - a.x, n.y - a.y) < LINK)
     if (!near.length) return
     pulses.push({ a, b: near[Math.floor(Math.random() * near.length)], t: 0, speed: 0.035 + Math.random() * 0.03, hops })
 }
 
 function step (time: number) {
     for (const n of nodes) {
-        if (n.label) {
-            // Labels sway around their home spot and spring back, so they never drift under the content
-            const tx = n.hx * w + Math.sin(time * 0.0004 + n.ph) * 14
-            const ty = n.hy * h + Math.cos(time * 0.00035 + n.ph) * 6
-            n.x += (tx - n.x) * 0.04
-            n.y += (ty - n.y) * 0.04
+        if (n.i >= 0) {
+            // Logos sway around their home spot and spring back, so they never drift under the content
+            const at = home(n, time)
+            n.x += (at.x - n.x) * 0.04
+            n.y += (at.y - n.y) * 0.04
         } else {
             n.x += n.vx
             n.y += n.vy
@@ -116,8 +168,8 @@ function step (time: number) {
             const dx = mouse.x - n.x
             const dy = mouse.y - n.y
             const d = Math.hypot(dx, dy)
-            if (d < REACH && d > 30) {
-                const k = n.label ? 0.5 : 0.3
+            if (d < REACH && d > 34) {
+                const k = n.i >= 0 ? 0.45 : 0.3
                 n.x += dx / d * k
                 n.y += dy / d * k
             }
@@ -126,7 +178,7 @@ function step (time: number) {
     }
     if (mouse.on && time - lastSpawn > 90 && pulses.length < 60) {
         lastSpawn = time
-        const near = nodes.filter(n => Math.hypot(n.x - mouse.x, n.y - mouse.y) < 160)
+        const near = live().filter(n => Math.hypot(n.x - mouse.x, n.y - mouse.y) < 160)
         if (near.length) fire(near[Math.floor(Math.random() * near.length)], 3)
     }
     for (const p of pulses) p.t += p.speed
@@ -142,11 +194,12 @@ function draw () {
     if (!ctx || !w) return
     const c = ctx
     c.clearRect(0, 0, w, h)
+    const all = live()
 
-    for (let i = 0; i < nodes.length; i++) {
-        const a = nodes[i]
-        for (let j = i + 1; j < nodes.length; j++) {
-            const b = nodes[j]
+    for (let i = 0; i < all.length; i++) {
+        const a = all[i]
+        for (let j = i + 1; j < all.length; j++) {
+            const b = all[j]
             const dx = a.x - b.x
             const dy = a.y - b.y
             if (Math.abs(dx) > LINK || Math.abs(dy) > LINK) continue
@@ -164,7 +217,7 @@ function draw () {
     }
 
     if (mouse.on) {
-        for (const n of nodes) {
+        for (const n of all) {
             const d = Math.hypot(n.x - mouse.x, n.y - mouse.y)
             if (d >= REACH) continue
             c.strokeStyle = `rgba(${colors.lit},${(1 - d / REACH) * 0.5})`
@@ -196,31 +249,70 @@ function draw () {
         c.fill()
     }
 
-    // Every label on a wide hero; every other one on a narrow one, so they don't run into each other
-    const allLabels = w >= 960
-    c.textBaseline = 'middle'
-    c.font = '600 13px "Plus Jakarta Sans", sans-serif'
-    for (const n of nodes) {
+    const lightOf = (n: Node) => {
         const d = mouse.on ? Math.hypot(n.x - mouse.x, n.y - mouse.y) : Infinity
-        const lit = Math.max(n.flash, d < 200 ? 1 - d / 200 : 0)
-        if (n.label) {
-            if (!allLabels && n.i % 2) continue
-            c.fillStyle = `rgba(${colors.lit},${0.08 + lit * 0.16})`
-            c.beginPath()
-            c.arc(n.x, n.y, 10 + lit * 7, 0, Math.PI * 2)
-            c.fill()
-            c.fillStyle = lit > 0.2 ? colors.labelLit : colors.dot
-            c.beginPath()
-            c.arc(n.x, n.y, n.r + lit * 1.5, 0, Math.PI * 2)
-            c.fill()
-            c.fillStyle = lit > 0.2 ? colors.labelLit : colors.label
-            c.fillText(n.label, n.x + 13, n.y)
-        } else {
-            c.fillStyle = lit > 0.15 ? `rgba(${colors.lit},${0.4 + lit * 0.6})` : `rgba(${colors.line},0.4)`
-            c.beginPath()
-            c.arc(n.x, n.y, n.r + lit, 0, Math.PI * 2)
-            c.fill()
+        return Math.max(n.flash, d < 200 ? 1 - d / 200 : 0)
+    }
+
+    for (const n of all) {
+        if (n.i >= 0) continue
+        const lit = lightOf(n)
+        c.fillStyle = lit > 0.15 ? `rgba(${colors.lit},${0.4 + lit * 0.6})` : `rgba(${colors.line},0.4)`
+        c.beginPath()
+        c.arc(n.x, n.y, n.r + lit, 0, Math.PI * 2)
+        c.fill()
+    }
+
+    // The logos go on top: a round tile with the logo in it. The one under the pointer grows and shows its name.
+    let hover: Node | null = null
+    let best = 46
+    if (mouse.on) {
+        for (const n of all) {
+            if (n.i < 0) continue
+            const d = Math.hypot(n.x - mouse.x, n.y - mouse.y)
+            if (d < best) {
+                best = d
+                hover = n
+            }
         }
+    }
+    const base = tileRadius()
+    for (const n of all) {
+        if (n.i < 0) continue
+        const lit = lightOf(n)
+        const on = lit > 0.2 || n === hover
+        const r = base + lit * 3 + (n === hover ? 4 : 0)
+        c.fillStyle = `rgba(${colors.lit},${0.06 + lit * 0.18})`
+        c.beginPath()
+        c.arc(n.x, n.y, r + 8, 0, Math.PI * 2)
+        c.fill()
+        c.fillStyle = colors.tile
+        c.beginPath()
+        c.arc(n.x, n.y, r, 0, Math.PI * 2)
+        c.fill()
+        c.lineWidth = on ? 2 : 1
+        c.strokeStyle = on ? `rgba(${colors.lit},0.9)` : `rgba(${colors.edge},0.12)`
+        c.stroke()
+        const img = images[n.i]
+        const size = r * 1.15
+        if (img?.complete && img.naturalWidth) c.drawImage(img, n.x - size / 2, n.y - size / 2, size, size)
+    }
+
+    if (hover) {
+        const name = TOOLS[hover.i].name
+        c.font = '700 13px "Plus Jakarta Sans", sans-serif'
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        const tw = c.measureText(name).width + 20
+        // Under a top logo, above a bottom one, and kept inside the hero
+        const x = Math.min(Math.max(hover.x, tw / 2 + 4), w - tw / 2 - 4)
+        const y = hover.top ? hover.y + 44 : hover.y - 44
+        c.fillStyle = colors.tag
+        c.beginPath()
+        c.roundRect(x - tw / 2, y - 13, tw, 26, 13)
+        c.fill()
+        c.fillStyle = colors.tagText
+        c.fillText(name, x, y + 1)
     }
 }
 
@@ -271,7 +363,7 @@ onMounted(() => {
         resizeObserver.observe(canvas.value)
     }
     motion?.addEventListener('change', start)
-    // The labels are drawn in Plus Jakarta Sans; draw again once it has loaded
+    // The name tag is drawn in Plus Jakarta Sans; draw again once it has loaded
     document.fonts?.ready.then(() => draw())
     start()
 })

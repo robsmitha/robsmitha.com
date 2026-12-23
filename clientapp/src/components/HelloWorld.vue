@@ -1,6 +1,6 @@
 <template>
   <!-- The home page hero: headline and buttons on the left, key figures as cards on the right, and a network of the
-       tools Rob builds with behind both (SynapseNetwork). Pointer moves anywhere in the hero reach the network. -->
+       logos of the tools Rob builds with behind both (SynapseNetwork). Pointer moves anywhere in the hero reach the network. -->
   <section class="hero" @pointermove="network?.move($event)" @pointerleave="network?.leave()">
     <SynapseNetwork ref="network" />
     <div class="hero-wash" aria-hidden="true"></div>
@@ -105,7 +105,7 @@ const headline = computed(() => {
   background: radial-gradient(ellipse 46% 52% at 30% 52%, rgba(var(--v-theme-background), 0.92), rgba(var(--v-theme-background), 0));
 }
 
-/* The top and bottom padding leave bands for the network's labels */
+/* The top and bottom padding leave bands for the network's two rows of logos */
 .hero-inner {
   position: relative;
   max-width: 1200px;
@@ -230,7 +230,7 @@ const headline = computed(() => {
 
 @media (max-width: 600px) {
   .hero-inner {
-    padding: 4.5rem 1rem 5rem;
+    padding: 6rem 1rem 6.5rem;
   }
 
   .hero-stats {
