@@ -25,7 +25,7 @@
     </nav>
   </v-navigation-drawer>
 
-  <v-main>
+  <v-main class="markets-main">
     <nav v-if="mobile" aria-label="Markets" class="markets-tabs">
       <v-tabs :model-value="onCongress ? CONGRESS : active" color="primary" show-arrows>
         <v-tab v-for="item in phoneTabs" :key="item.to" :value="item.to" :to="item.to">{{ item.short }}</v-tab>
@@ -41,7 +41,7 @@
     <router-view />
 
     <!-- Inside v-main, which is padded for the drawer, so the drawer doesn't cover the footer's left edge -->
-    <DefaultFooter />
+    <DefaultFooter class="mt-auto" />
   </v-main>
 
   <AssistantDrawer />
@@ -105,7 +105,42 @@ onMounted(() => trades.ensureReview())
 
 <style scoped>
 .markets-drawer {
-  border-right: 1px solid rgb(var(--v-theme-border)) !important;
+  border-right: 0 !important;
+}
+
+/* The menu scrolls on a short screen. The site's scrollbar has a grey track, which showed as a light strip down the
+   navy drawer's edge, so the drawer gets its own: navy, with the handle shown only while the pointer is on the menu. */
+.markets-drawer :deep(.v-navigation-drawer__content) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent rgb(var(--v-theme-inverse));
+}
+
+.markets-drawer:hover :deep(.v-navigation-drawer__content) {
+  scrollbar-color: rgba(var(--v-theme-inverse-ink), 0.25) rgb(var(--v-theme-inverse));
+}
+
+.markets-drawer :deep(.v-navigation-drawer__content)::-webkit-scrollbar {
+  width: 6px;
+}
+
+.markets-drawer :deep(.v-navigation-drawer__content)::-webkit-scrollbar-track {
+  background: rgb(var(--v-theme-inverse));
+}
+
+.markets-drawer :deep(.v-navigation-drawer__content)::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: transparent;
+}
+
+.markets-drawer:hover :deep(.v-navigation-drawer__content)::-webkit-scrollbar-thumb {
+  background: rgba(var(--v-theme-inverse-ink), 0.25);
+}
+
+/* A short page still puts the footer at the bottom of the window, so no page color shows under it beside the
+   full-height drawer */
+.markets-main {
+  display: flex;
+  flex-direction: column;
 }
 
 .drawer-divider {
