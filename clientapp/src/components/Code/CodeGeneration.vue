@@ -382,14 +382,14 @@ namespace MyNamespace.MyResponse
 
 .hero-pill {
     padding: 2px 10px;
-    border-radius: 0;
+    border-radius: 999px;
     color: rgb(var(--v-theme-amber));
     border: 1px solid rgba(var(--v-theme-amber), 0.5);
 }
 
 .hero-step {
     padding: 3px 10px;
-    border-radius: 0;
+    border-radius: 999px;
     color: rgba(var(--v-theme-hero-ink), 0.85);
     background: rgba(var(--v-theme-hero-ink), 0.06);
 }

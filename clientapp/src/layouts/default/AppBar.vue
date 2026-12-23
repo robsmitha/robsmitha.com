@@ -1,7 +1,7 @@
 <template>
     <v-app-bar
       id="navTop"
-      color="background"
+      color="surface"
       class="text-high-emphasis nav-bar"
       flat
       fixed
@@ -36,7 +36,6 @@
         <v-btn
           v-if="auth.signedIn && assistant.available"
           variant="outlined"
-          color="rule"
           class="text-none mr-1"
           :icon="isMobile ? 'mdi-star-four-points-outline' : undefined"
           :prepend-icon="isMobile ? undefined : 'mdi-star-four-points-outline'"
@@ -78,7 +77,6 @@
         <v-btn
           v-if="!auth.signedIn"
           variant="outlined"
-          color="rule"
 
           class="text-none ml-2"
           prepend-icon="mdi-login"
@@ -124,7 +122,7 @@
 
             <v-divider color="lightest-navy" />
 
-            <p class="menu-label font-mono text-caption text-uppercase px-4 pt-3 pb-1 mb-0">Your activity</p>
+            <p class="menu-label text-caption px-4 pt-3 pb-1 mb-0">Your activity</p>
             <nav class="px-2 pb-2" aria-label="Your activity">
               <router-link
                 to="/saved-bills"
@@ -148,7 +146,7 @@
 
             <v-divider color="lightest-navy" />
 
-            <p class="menu-label font-mono text-caption text-uppercase px-4 pt-3 pb-1 mb-0">Admin</p>
+            <p class="menu-label text-caption px-4 pt-3 pb-1 mb-0">Admin</p>
             <nav class="px-2 pb-2" aria-label="Admin">
               <router-link
                 v-for="link in adminLinks"
@@ -353,7 +351,7 @@ function onBrandClick(){
 
 <style scoped>
 :deep(.nav-bar) {
-  border-bottom: 1px solid rgb(var(--v-theme-rule)) !important;
+  border-bottom: 1px solid rgb(var(--v-theme-border)) !important;
 }
 
 .brand {
@@ -367,6 +365,7 @@ function onBrandClick(){
 .account-trigger {
   padding: 3px;
   border: 1px solid rgb(var(--v-theme-rule));
+  border-radius: 999px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-subtle));
   transition: border-color 0.15s ease;
@@ -391,15 +390,16 @@ function onBrandClick(){
   transform: rotate(180deg);
 }
 
-/* Initials in a solid ink square, Swiss style. */
+/* Initials in an indigo circle */
 .account-avatar {
   width: 44px;
   height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: rgb(var(--v-theme-background));
-  background: rgb(var(--v-theme-rule));
+  border-radius: 999px;
+  color: rgb(var(--v-theme-on-primary));
+  background: rgb(var(--v-theme-primary));
 }
 
 .account-avatar--small {
@@ -444,8 +444,8 @@ function onBrandClick(){
 }
 
 .menu-label {
+  font-weight: 700;
   color: rgb(var(--v-theme-slate));
-  letter-spacing: 0.08em;
 }
 
 .menu-link {
@@ -475,7 +475,7 @@ function onBrandClick(){
 }
 
 .menu-link--signout {
-  border-radius: 0;
+  border-radius: 0 0 16px 16px;
   color: rgb(var(--v-theme-error));
 }
 

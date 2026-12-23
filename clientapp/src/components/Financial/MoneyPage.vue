@@ -111,11 +111,25 @@ defineProps<{
     }
 }
 
+/* A card: white on the grey page in light mode, a step lighter than the page in dark mode */
 .money .panel {
     display: grid;
     gap: 10px;
-    padding-top: 14px;
-    border-top: 2px solid rgb(var(--v-theme-rule));
+    padding: 18px 22px 20px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
+    border-radius: 16px;
+}
+
+.v-theme--portfolioLight .money .panel,
+.v-theme--portfolioLight .money .figs > div {
+    box-shadow: 0 1px 2px rgba(var(--v-theme-inverse), 0.05);
+}
+
+@media (max-width: 599px) {
+    .money .panel {
+        padding: 14px 16px 16px;
+    }
 }
 
 .money .panel > * {
@@ -133,9 +147,28 @@ defineProps<{
 /* Headline figures */
 .money .figs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 18px 24px;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
     margin: 0;
+}
+
+/* On their own, each figure is a small card. Inside a panel they sit plain, since the panel is the card. */
+.money .figs > div {
+    padding: 16px 18px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
+    border-radius: 16px;
+}
+
+.money .panel .figs {
+    gap: 18px 24px;
+}
+
+.money .panel .figs > div {
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
 }
 
 .money .figs dt {
@@ -186,9 +219,16 @@ defineProps<{
 /* What the numbers mean, in a sentence */
 .money .say {
     max-width: none;
-    padding: 12px 14px;
-    background: rgb(var(--v-theme-surface-raised));
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
     box-shadow: inset 3px 0 rgb(var(--v-theme-subtle));
+}
+
+.money .panel .say {
+    background: rgb(var(--v-theme-surface-raised));
+    border-color: transparent;
 }
 
 .money .say--good {
@@ -211,8 +251,9 @@ defineProps<{
 
 .money .tag {
     display: inline-block;
-    padding: 0 7px;
+    padding: 0 9px;
     border: 1px solid currentColor;
+    border-radius: 999px;
     font-size: 0.8125rem;
     font-weight: 600;
     white-space: nowrap;

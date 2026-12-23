@@ -156,6 +156,7 @@ onMounted(() => store.ensurePage())
 <style scoped>
 .big-count {
     min-width: 36px;
+    border-radius: 10px;
     padding: 0 8px;
     font-family: var(--font-display);
     font-size: 1.25rem;

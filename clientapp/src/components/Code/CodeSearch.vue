@@ -93,7 +93,7 @@
                     </nav>
                 </template>
 
-                <v-btn variant="outlined" color="rule" class="mt-5" append-icon="mdi-close" @click="clearSearch">
+                <v-btn variant="outlined" class="mt-5" append-icon="mdi-close" @click="clearSearch">
                     Clear search
                 </v-btn>
             </aside>
@@ -122,8 +122,8 @@
                         <div v-if="pageCount > 1" class="pager font-mono">
                             <span class="text-subtle text-body-2">Page {{ page }} of {{ pageCount }}</span>
                             <span class="d-flex">
-                                <v-btn :disabled="page === 1" variant="outlined" color="rule" prepend-icon="mdi-arrow-left" @click="prevPage">Prev</v-btn>
-                                <v-btn :disabled="page >= pageCount" variant="flat" color="rule" append-icon="mdi-arrow-right" class="pager-next" @click="nextPage">Next</v-btn>
+                                <v-btn :disabled="page === 1" variant="outlined" prepend-icon="mdi-arrow-left" @click="prevPage">Prev</v-btn>
+                                <v-btn :disabled="page >= pageCount" variant="flat" color="primary" append-icon="mdi-arrow-right" class="pager-next" @click="nextPage">Next</v-btn>
                             </span>
                         </div>
                     </template>

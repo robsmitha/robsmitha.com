@@ -16,15 +16,18 @@ import { THEMES, initialThemeName } from './theme'
 // (`color="primary"`, `bg-surface`, `text-muted`, `rgb(var(--v-theme-border))`) works in both. Components never
 // hard-code colors; change the look here. The light/dark choice lives in store/theme.ts.
 //
-// The look is "Swiss": near-black ink on white, hairline rules, square corners (src/styles/settings.scss) and one
-// signal-orange accent. Dark is the same idea inverted. Text colors clear 4.5:1 on background and surface.
+// The look is "Calm fintech": white cards with soft borders on a cool grey page, a navy side drawer, rounded corners
+// (src/styles/settings.scss), Plus Jakarta Sans, and one indigo accent. Dark is its own set from the same family:
+// near-black navy page, slightly lighter cards, a brighter indigo. Text colors clear 4.5:1 on background, surface and
+// surface-raised in both themes.
 //
 // Keys:
-// - Semantic keys for new code: background, surface, surface-raised (the grey bands), border (hairlines), rule (the
-//   strong ink-colored rules), muted (secondary text), subtle (captions, axis labels), primary, success / warning /
-//   error / info, chart-1..3 (chart series, checked for colorblind-safe separation in both themes), inverse /
-//   inverse-ink / inverse-muted / inverse-accent (the solid black blocks: footer, call-to-action panels), hero-ink
-//   (text and controls in the PageHero header: the page's ink in both themes). Main text uses Vuetify's own
+// - Semantic keys for new code: background (the page), surface (cards), surface-raised (grey bands inside cards),
+//   border (card edges and hairlines), rule (the stronger line: outlined buttons, chart baselines), muted (secondary
+//   text), subtle (captions, axis labels), primary, success / warning / error / info, chart-1..3 (chart series,
+//   checked for colorblind-safe separation and 3:1 against surface in both themes), inverse / inverse-ink /
+//   inverse-muted / inverse-accent (the navy blocks: the money drawer, call-to-action panels), hero-ink (text and
+//   controls in the PageHero header: the page's ink in both themes). Main text uses Vuetify's own
 //   `text-high-emphasis` (on-background).
 // - Vuetify makes only a bare class (`.on-surface`) for keys that start with "on-", never `text-on-*` or `bg-on-*`,
 //   so new text colors get plain names like `muted`.
@@ -34,53 +37,53 @@ import { THEMES, initialThemeName } from './theme'
 const portfolioDark: ThemeDefinition = {
   dark: true,
   colors: {
-    background: '#0a0a0a',
-    surface: '#141414',
-    'surface-bright': '#262626',
-    'surface-light': '#1c1c1c',
-    'surface-variant': '#262626',
-    'surface-raised': '#1c1c1c',
-    border: '#2e2e2e',
-    rule: '#f5f5f4',
-    muted: '#d4d4d4',
-    subtle: '#a3a3a3',
-    primary: '#fb923c',
-    secondary: '#a3a3a3',
-    accent: '#fb923c',
-    error: '#f87171',
-    info: '#60a5fa',
-    success: '#4ade80',
-    warning: '#facc15',
+    background: '#0C111D',
+    surface: '#161B26',
+    'surface-bright': '#1F242F',
+    'surface-light': '#1F242F',
+    'surface-variant': '#333741',
+    'surface-raised': '#1F242F',
+    border: '#2A303C',
+    rule: '#3D4350',
+    muted: '#CECFD2',
+    subtle: '#94969C',
+    primary: '#8B93F8',
+    secondary: '#94969C',
+    accent: '#8B93F8',
+    error: '#F97066',
+    info: '#53B1FD',
+    success: '#47CD89',
+    warning: '#FDB022',
     'chart-1': '#3F8FDB',
     'chart-2': '#CC7340',
     'chart-3': '#A86BC4',
-    inverse: '#1c1c1c',
-    'inverse-ink': '#f5f5f4',
-    'inverse-muted': '#a3a3a3',
-    'inverse-accent': '#fb923c',
+    inverse: '#1F242F',
+    'inverse-ink': '#F5F5F6',
+    'inverse-muted': '#94969C',
+    'inverse-accent': '#A5B4FC',
     // Text and controls in the PageHero header, which sits on the page background
-    'hero-ink': '#f5f5f4',
+    'hero-ink': '#F5F5F6',
 
-    'on-background': '#f5f5f4',
-    'on-surface': '#f5f5f4',
-    'on-primary': '#111111',
-    'on-secondary': '#111111',
-    // Tooltips use surface-variant; without this, Vuetify's dark default (#424242) puts dark grey text on it.
-    'on-surface-variant': '#f5f5f4',
+    'on-background': '#F5F5F6',
+    'on-surface': '#F5F5F6',
+    'on-primary': '#0C111D',
+    'on-secondary': '#0C111D',
+    // Tooltips use surface-variant
+    'on-surface-variant': '#F5F5F6',
 
-    navy: '#0a0a0a',
-    'light-navy': '#141414',
-    'lightest-navy': '#2e2e2e',
-    slate: '#a3a3a3',
-    'light-slate': '#d4d4d4',
-    'lightest-slate': '#f5f5f4',
-    green: '#4ade80',
-    violet: '#c4b5fd',
-    amber: '#facc15',
-    orange: '#fb923c',
+    navy: '#0C111D',
+    'light-navy': '#161B26',
+    'lightest-navy': '#2A303C',
+    slate: '#94969C',
+    'light-slate': '#CECFD2',
+    'lightest-slate': '#F5F5F6',
+    green: '#47CD89',
+    violet: '#B692F6',
+    amber: '#FDB022',
+    orange: '#F38744',
   },
   variables: {
-    'border-color': '#2e2e2e',
+    'border-color': '#2A303C',
     'border-opacity': 1,
     'high-emphasis-opacity': 1,
     'medium-emphasis-opacity': 0.85,
@@ -88,57 +91,58 @@ const portfolioDark: ThemeDefinition = {
   },
 }
 
-// Same keys, light values. Accents are darker than the dark theme's so text and marks keep 4.5:1 on white.
+// Same keys, light values. Accents are darker than the dark theme's so text and marks keep 4.5:1 on white and on
+// the grey page.
 const portfolioLight: ThemeDefinition = {
   dark: false,
   colors: {
-    background: '#ffffff',
-    surface: '#ffffff',
-    'surface-bright': '#ffffff',
-    'surface-light': '#f2f2f0',
+    background: '#F4F6FA',
+    surface: '#FFFFFF',
+    'surface-bright': '#FFFFFF',
+    'surface-light': '#F2F4F7',
     // Tooltips stay dark in both themes
-    'surface-variant': '#262626',
-    'surface-raised': '#f2f2f0',
-    border: '#d4d4d4',
-    rule: '#111111',
-    muted: '#404040',
-    subtle: '#525252',
-    primary: '#c2410c',
-    secondary: '#525252',
-    accent: '#c2410c',
-    error: '#b91c1c',
-    info: '#1d4ed8',
-    success: '#15803d',
-    warning: '#a16207',
+    'surface-variant': '#1F242F',
+    'surface-raised': '#F9FAFB',
+    border: '#EAECF0',
+    rule: '#D0D5DD',
+    muted: '#475467',
+    subtle: '#5D6679',
+    primary: '#4F46E5',
+    secondary: '#475467',
+    accent: '#4F46E5',
+    error: '#B42318',
+    info: '#175CD3',
+    success: '#067647',
+    warning: '#B54708',
     'chart-1': '#2F6FB8',
     'chart-2': '#B0663F',
     'chart-3': '#8C4A9E',
-    inverse: '#111111',
-    'inverse-ink': '#ffffff',
-    'inverse-muted': '#a3a3a3',
-    'inverse-accent': '#fb923c',
+    inverse: '#101828',
+    'inverse-ink': '#FFFFFF',
+    'inverse-muted': '#98A2B3',
+    'inverse-accent': '#A5B4FC',
     // Text and controls in the PageHero header, which sits on the page background
-    'hero-ink': '#111111',
+    'hero-ink': '#101828',
 
-    'on-background': '#111111',
-    'on-surface': '#111111',
-    'on-primary': '#ffffff',
-    'on-secondary': '#ffffff',
-    'on-surface-variant': '#f5f5f4',
+    'on-background': '#101828',
+    'on-surface': '#101828',
+    'on-primary': '#FFFFFF',
+    'on-secondary': '#FFFFFF',
+    'on-surface-variant': '#F5F5F6',
 
-    navy: '#ffffff',
-    'light-navy': '#ffffff',
-    'lightest-navy': '#d4d4d4',
-    slate: '#525252',
-    'light-slate': '#404040',
-    'lightest-slate': '#111111',
-    green: '#15803d',
-    violet: '#6d28d9',
-    amber: '#a16207',
-    orange: '#c2410c',
+    navy: '#F4F6FA',
+    'light-navy': '#FFFFFF',
+    'lightest-navy': '#EAECF0',
+    slate: '#5D6679',
+    'light-slate': '#475467',
+    'lightest-slate': '#101828',
+    green: '#067647',
+    violet: '#6941C6',
+    amber: '#B54708',
+    orange: '#C4320A',
   },
   variables: {
-    'border-color': '#d4d4d4',
+    'border-color': '#EAECF0',
     'border-opacity': 1,
     'high-emphasis-opacity': 1,
     'medium-emphasis-opacity': 0.85,
@@ -153,8 +157,8 @@ export default createVuetify({
     defaultTheme: initialThemeName(),
     themes: { [THEMES.dark]: portfolioDark, [THEMES.light]: portfolioLight },
   },
-  // Corners are square everywhere through $rounded in src/styles/settings.scss. Buttons are flat and keep their
-  // label's case, like the Swiss mockups.
+  // Corners come from $border-radius-root in src/styles/settings.scss: 8px on buttons and fields, 16px on cards.
+  // Buttons are flat and keep their label's case.
   defaults: {
     VBtn: {
       class: 'text-none',
@@ -162,6 +166,7 @@ export default createVuetify({
     },
     VCard: {
       flat: true,
+      rounded: 'lg',
     },
   },
 })

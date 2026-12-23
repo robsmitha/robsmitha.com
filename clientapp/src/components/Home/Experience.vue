@@ -3,13 +3,13 @@
         <div v-for="job in jobs" :key="job.company" class="job">
             <div class="d-flex flex-wrap align-baseline justify-space-between ga-2 mb-1">
                 <h3 class="job-company font-display">{{ job.company }}</h3>
-                <span class="font-mono text-body-2">{{ job.dates }}</span>
+                <span class="job-dates text-body-2">{{ job.dates }}</span>
             </div>
             <p class="text-subtle mb-6">{{ job.blurb }}</p>
 
             <!-- Each role is a row: dates on the left, title and highlights on the right -->
             <div v-for="role in job.roles" :key="role.title" class="role">
-                <span class="font-mono text-body-2 text-subtle">{{ role.dates }}</span>
+                <span class="text-body-2 text-subtle">{{ role.dates }}</span>
                 <div>
                     <p class="role-title mb-1">{{ role.title }}</p>
                     <p v-if="role.summary" class="text-muted text-body-2 mb-2">{{ role.summary }}</p>
@@ -19,20 +19,19 @@
                 </div>
             </div>
 
-            <p class="tech font-mono text-caption text-subtle">{{ job.tech.join(' · ') }}</p>
+            <p class="tech text-caption text-subtle">{{ job.tech.join(' · ') }}</p>
         </div>
 
         <div class="job">
             <div class="d-flex flex-wrap align-baseline justify-space-between ga-2 mb-1">
                 <h3 class="job-company font-display">Florida State University</h3>
-                <span class="font-mono text-body-2">2018</span>
+                <span class="job-dates text-body-2">2018</span>
             </div>
             <p class="text-subtle">B.A. in Computer Science</p>
         </div>
 
         <v-btn
             variant="outlined"
-            color="rule"
             size="large"
             append-icon="mdi-arrow-top-right"
             href="https://smitha-cdn.s3.us-east-2.amazonaws.com/Content/files/Rob+Smitha+Resume.pdf"
@@ -111,14 +110,25 @@ const jobs = [
 </script>
 
 <style scoped>
-.experience {
-    max-width: 900px;
+/* Each employer is a card */
+.job {
+    padding: 1.75rem 2rem;
+    margin-bottom: 1.25rem;
+    border-radius: 20px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgb(var(--v-theme-border));
 }
 
-.job {
-    padding-top: 1.25rem;
-    margin-bottom: 3.5rem;
-    border-top: 2px solid rgb(var(--v-theme-rule));
+.v-theme--portfolioLight .job {
+    box-shadow: 0 1px 2px rgba(var(--v-theme-inverse), 0.05);
+}
+
+.job-dates {
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-primary), 0.1);
 }
 
 .job-company {
@@ -160,6 +170,10 @@ const jobs = [
 }
 
 @media (max-width: 600px) {
+    .job {
+        padding: 1.25rem;
+    }
+
     .role {
         grid-template-columns: 1fr;
         gap: 0.25rem;

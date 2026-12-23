@@ -664,7 +664,7 @@ const seat = (p: { state: string, district?: number }) =>
 
 .hero-badge {
     padding: 3px 10px;
-    border-radius: 0;
+    border-radius: 999px;
     font-weight: 700;
     color: rgb(var(--chamber));
     background: rgba(var(--chamber), 0.18);
@@ -675,7 +675,7 @@ const seat = (p: { state: string, district?: number }) =>
     align-items: center;
     gap: 6px;
     padding: 3px 10px;
-    border-radius: 0;
+    border-radius: 999px;
     border: 1px solid rgba(var(--v-theme-hero-ink), 0.2);
     color: rgba(var(--v-theme-hero-ink), 0.85);
 }
@@ -693,7 +693,7 @@ const seat = (p: { state: string, district?: number }) =>
 
 .latest-action {
     padding: 0.9rem 1.1rem;
-    border-radius: 0;
+    border-radius: 12px;
     border-left: 3px solid rgb(var(--v-theme-primary));
     background: rgba(var(--v-theme-hero-ink), 0.06);
     max-width: 60ch;
@@ -985,7 +985,7 @@ a.link-card:hover {
 
 .hero-bone--title :deep(.v-skeleton-loader__heading) {
     height: 28px;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .hero-bone--box {
@@ -994,7 +994,7 @@ a.link-card:hover {
 
 .hero-bone--box :deep(.v-skeleton-loader__image) {
     height: 72px;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 .hero-bone--stat {
@@ -1003,7 +1003,7 @@ a.link-card:hover {
 
 .hero-bone--stat :deep(.v-skeleton-loader__heading) {
     height: 40px;
-    border-radius: 0;
+    border-radius: 8px;
 }
 
 @media (max-width: 960px) {
