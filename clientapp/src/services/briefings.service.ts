@@ -15,6 +15,8 @@ export const SECTIONS = [
   { value: 'lobbying', title: 'Lobbying votes', hint: 'In the week’s first briefing: a vote on a bill named in the lobbying report of a company you hold' },
   { value: 'limits', title: 'Portfolio limits', hint: 'One stock over your limit' },
   { value: 'headlines', title: 'Headlines', hint: 'On the page, beside the stock they’re about' },
+  { value: 'signals', title: 'Scanner signals', hint: 'What your scanners found last night, and how earlier signals ended' },
+  { value: 'reasons', title: 'Your reasons', hint: 'A check you set on a stock is met, or its day to look again has come. Your own words are never emailed' },
 ] as const
 
 export type Section = typeof SECTIONS[number]['value']
@@ -204,7 +206,24 @@ export type BriefingContent = {
   topic?: TopicRun | null
   /** A digest's topic updates, each carried once, linking to its own page */
   topicUpdates?: TopicCarry[]
+  /** Last night's scanner signals and ones that closed (docs/market-daily-plan.md); null when there were none or the section is off */
+  signals?: SignalsBlock | null
+  /** The person's own checks that were met, and days to look again */
+  reasons?: { items: { symbol: string, text: string }[] } | null
 }
+
+export type SignalsBlock = {
+  new: { signalId: number, symbol: string, text: string }[]
+  moreNew: number
+  closed: { signalId: number, symbol: string, text: string }[]
+  moreClosed: number
+  /** "Last night's scan hasn't finished" */
+  note: string | null
+}
+
+/** The item numbers Useful and Not useful go by for the two blocks outside a briefing's items */
+export const SIGNALS_ITEM = 191
+export const REASONS_ITEM = 192
 
 export type BriefingPage = {
   id: string

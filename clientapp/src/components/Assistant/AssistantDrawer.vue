@@ -212,6 +212,9 @@ const marketSuggestions = computed(() => [
         ? [{ title: 'This briefing', questions: ['What has changed since this briefing?', 'How have my holdings done since this briefing?', 'What’s coming up this week?'] }]
         : []),
     ...congressSuggestions.value,
+    ...(marketPath.value[0] === 'scanners'
+        ? [{ title: 'Your scanners', questions: ['What did my scanners find lately?', 'Which of my open signals have something against them?', 'How have my scanners done so far?'] }]
+        : []),
     ...(stockSymbol.value
         ? [{ title: stockSymbol.value, questions: [`How has ${stockSymbol.value} done this year against SPY?`, `When does ${stockSymbol.value} report next?`, `What has ${stockSymbol.value} filed lately?`, `What do analysts say about ${stockSymbol.value}?`] }]
         : []),
@@ -256,6 +259,7 @@ function pageContext (): PageContext {
         const [first, second, id] = marketPath.value
         if (first === 'stocks') return { page: 'markets-stock', month: null, symbol: stockSymbol.value }
         if (briefingHere.value) return { page: 'markets-briefing', month: null, briefing: briefingHere.value, item: focusItem.value?.item ?? null }
+        if (first === 'scanners') return { page: second === 'signals' ? 'markets-signal' : 'markets-scanners', month: null }
         if (first === 'congress' && second === 'members') return { page: 'markets-member', month: null, bioguide: id && /^[A-Z]\d{6}$/.test(id) ? id : null }
         return { page: MarketPages[first ?? ''] ?? 'markets', month: null }
     }

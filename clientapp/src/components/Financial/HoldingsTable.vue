@@ -23,6 +23,7 @@
                         <span v-if="h.symbol" class="d-block text-caption text-subtle text-truncate name">{{ h.name }}</span>
                         <span v-if="h.accounts.length > 1" class="d-block text-caption text-subtle">In {{ h.accounts.length }} accounts</span>
                         <span v-if="h.note" class="d-block text-caption text-muted">{{ h.note }}</span>
+                        <span v-if="noReason(h)" class="d-block text-caption text-subtle">No reason written</span>
                     </td>
                     <td class="num text-right">{{ shares(h.shares) }}</td>
                     <td class="num text-right d-none d-md-table-cell" :class="{ 'text-muted': h.priceSource !== 'live' }">
@@ -56,7 +57,14 @@ import { stockPath, type HoldingRow } from '@/services/investments.service'
 
 type SortKey = 'symbol' | 'day' | 'worth' | 'gain'
 
-const props = defineProps<{ holdings: HoldingRow[], waitingForRanges?: boolean }>()
+const props = defineProps<{
+    holdings: HoldingRow[]
+    waitingForRanges?: boolean
+    /** The stocks the person wrote a reason for owning; left out, nothing is marked */
+    reasons?: string[]
+}>()
+
+const noReason = (h: HoldingRow) => !!props.reasons && h.kind === 'stock' && !!h.symbol && !props.reasons.includes(h.symbol)
 
 const sortKey = ref<SortKey>('worth')
 const descending = ref(true)
