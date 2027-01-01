@@ -1,6 +1,7 @@
 <!-- Markets › Briefings (docs/market-briefings-review.md): one email on market mornings about what's new in the stocks
      the person holds and watches, written by code or the assistant, with a page for each; and alerts, an email within the
-     hour about something big in a stock they hold; and topics (Phase 5, BriefingTopics), questions they follow. The
+     hour about something big in a stock they hold; the night's scanner results, by email at 9 PM
+     (docs/scanner-email-plan.md); and topics (Phase 5, BriefingTopics), questions they follow. The
      settings, the address it goes to, and the past briefings, alerts and topic updates. Each setting saves by itself.
      Declared in router/index.ts at /markets/briefings, not under pages/, so it gets the markets layout once. -->
 <template>
@@ -83,12 +84,13 @@
                             <h2 id="past">Past briefings</h2>
                             <span class="dim">Newest first · kept 400 days</span>
                         </div>
-                        <v-btn-toggle v-if="hasAlerts || hasTopics" v-model="pastKind" density="compact" variant="outlined" divided mandatory color="primary"
+                        <v-btn-toggle v-if="hasAlerts || hasTopics || hasScans" v-model="pastKind" density="compact" variant="outlined" divided mandatory color="primary"
                             aria-label="Which to show" class="align-self-start">
                             <v-btn value="all" class="text-none">All</v-btn>
                             <v-btn value="digest" class="text-none">Digests</v-btn>
                             <v-btn v-if="hasAlerts" value="alert" class="text-none">Alerts</v-btn>
                             <v-btn v-if="hasTopics" value="topic" class="text-none">Topics</v-btn>
+                            <v-btn v-if="hasScans" value="scan" class="text-none">Scanners</v-btn>
                         </v-btn-toggle>
                         <div v-if="shownPast.length" class="scroll">
                             <table class="plain">
@@ -165,6 +167,7 @@
                                 <v-chip v-for="x in SECTIONS" :key="x.value" :value="x.value" variant="outlined" :title="x.hint">{{ x.title }}</v-chip>
                             </v-chip-group>
                             <v-progress-linear v-if="busy('sections')" indeterminate color="primary" height="2" />
+                            <small v-if="s.scansOn && s.sections.includes('signals')">Scanner signals come in their own email. They’re here only if that email couldn’t be sent.</small>
                         </div>
 
                         <div class="ln">
@@ -233,6 +236,26 @@
                                 @change="setNumber($event, 'stockLimitPercent', 5, 100, 'Pick 5% to 100%.')" />
                             <small>Said once, again after 5 more points, and when it’s back under.</small>
                         </div>
+                    </section>
+
+                    <!-- The night's scanner results, by email: written by code once the scan is done -->
+                    <section v-if="s.scansAvailable" id="scanner-email" class="panel" aria-labelledby="scans-title">
+                        <div class="panel-head">
+                            <h2 id="scans-title">Scanner results</h2>
+                            <v-switch :model-value="!!s.scansOn" density="compact" hide-details inset color="primary" :loading="busy('scansOn')"
+                                :disabled="!s.scansOn && !canAlert" :label="s.scansOn ? 'On' : 'Off'" class="flex-grow-0"
+                                @update:model-value="(v: boolean | null) => store.save('scansOn', { scansOn: !!v })" />
+                        </div>
+                        <p v-if="!s.scansOn && !canAlert" class="dim">These only come by email. Confirm your address to turn them on.</p>
+                        <p v-else-if="s.scansOn && !canAlert">On, but nothing is sent until your address is confirmed again.</p>
+                        <p v-else-if="s.scansOn && !switchedOn">On, but briefings are off, so nothing is sent. Turn briefings on at the top of this page.</p>
+                        <p v-else class="dim">
+                            {{ s.scansOn ? 'An' : 'Off. Turned on, an' }} email at 9 PM New York time on market days: new signals, how your open ones stand, and what closed.
+                        </p>
+                        <p v-if="s.scansOn && !s.anyScannerOn">
+                            None of your scanners is on, so there’s nothing new to find. <router-link to="/markets/scanners">Turn one on</router-link>.
+                        </p>
+                        <p class="dim">If the scan finishes late, the email does too: until 11 PM, then at 7 AM. It’s never sent half done.</p>
                     </section>
 
                     <!-- Alerts (Phase 4): email only, about stocks the person holds, found and written by code -->
@@ -390,11 +413,12 @@ const PER_DAY = [1, 2, 3, 4, 5]
 const quietFromItems = computed(() => (s.value?.quietFromChoices ?? []).map(v => ({ value: v, title: timeLabel(v) })))
 const quietToItems = computed(() => (s.value?.quietToChoices ?? []).map(v => ({ value: v, title: timeLabel(v) })))
 
-/** The past list shows all, digests (with previews), alerts, or topic updates */
-const pastKind = ref<'all' | 'digest' | 'alert' | 'topic'>('all')
+/** The past list shows all, digests (with previews), alerts, topic updates, or scanner results */
+const pastKind = ref<'all' | 'digest' | 'alert' | 'topic' | 'scan'>('all')
 const hasAlerts = computed(() => !!s.value?.past.some(p => p.kind === 'alert'))
 const hasTopics = computed(() => !!s.value?.past.some(p => p.kind === 'topic'))
-const kindGroup = (p: PastBriefing) => p.kind === 'alert' ? 'alert' : p.kind === 'topic' || p.kind === 'topic-preview' ? 'topic' : 'digest'
+const hasScans = computed(() => !!s.value?.past.some(p => p.kind === 'scan'))
+const kindGroup = (p: PastBriefing) => p.kind === 'alert' || p.kind === 'scan' ? p.kind : p.kind === 'topic' || p.kind === 'topic-preview' ? 'topic' : 'digest'
 const shownPast = computed(() => (s.value?.past ?? []).filter(p => pastKind.value === 'all' || kindGroup(p) === pastKind.value))
 
 /** A topic update's title, while the topic is still there */
@@ -474,10 +498,10 @@ async function seeToday () {
 
 onMounted(async () => {
     await store.load()
-    // An alert's "Alert settings" link: the panel is there only once the settings are in
-    if (route.hash === '#alerts') {
+    // The settings link in an alert or a scanner email: the panel is there only once the settings are in
+    if (route.hash === '#alerts' || route.hash === '#scanner-email') {
         await nextTick()
-        document.getElementById('alerts')?.scrollIntoView({ behavior: 'smooth' })
+        document.getElementById(route.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
     }
 })
 </script>
@@ -513,7 +537,8 @@ onMounted(async () => {
     max-width: 150px;
 }
 
-#alerts {
+#alerts,
+#scanner-email {
     scroll-margin-top: 72px;
 }
 

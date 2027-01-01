@@ -42,6 +42,7 @@ const checked = [
   'src/views/MarketsBriefings.vue',
   'src/views/MarketsBriefing.vue',
   'src/views/BriefingStop.vue',
+  'src/components/Financial/ScanBriefing.vue',
   'src/layouts/money.vue',
   'src/layouts/markets.vue',
   'src/composables/usePlaidLink.ts',

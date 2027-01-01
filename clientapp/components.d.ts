@@ -90,6 +90,7 @@ declare module 'vue' {
     SaveBillButton: typeof import('./src/components/Congress/SaveBillButton.vue')['default']
     SavedBillList: typeof import('./src/components/Congress/SavedBillList.vue')['default']
     SaveProductDialog: typeof import('./src/components/Merchant/SaveProductDialog.vue')['default']
+    ScanBriefing: typeof import('./src/components/Financial/ScanBriefing.vue')['default']
     ScanListCard: typeof import('./src/components/Financial/ScanListCard.vue')['default']
     SearchCategories: typeof import('./src/components/_helpers/SearchCategories.vue')['default']
     SearchField: typeof import('./src/components/_helpers/SearchField.vue')['default']

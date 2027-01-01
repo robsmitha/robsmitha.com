@@ -6,7 +6,8 @@
      as text above code's facts, which they were checked against. Phase 4: an alert's page, with why it came (or why it
      was held back) and the person's other alerts that day. Phase 5: a topic's update, with each item's source and any
      words quoted from a filing or web page (as text, in quotes), the story so far and open threads; and a digest's
-     "Your topics". The drawer can't read a topic's items yet, so a topic's page doesn't offer to ask about them. -->
+     "Your topics". The drawer can't read a topic's items yet, so a topic's page doesn't offer to ask about them; nor a
+     scanner briefing's (docs/scanner-email-plan.md), which ScanBriefing shows as the email had it. -->
 <template>
     <MoneyPage :title="title" :error="error" :loading="!b && !error && !notFound">
         <template #before>
@@ -31,7 +32,7 @@
                 <p v-for="(n, i) in c!.notes" :key="i" class="text-body-2">{{ n }}</p>
             </div>
 
-            <div v-if="assistant.available && !run" class="d-flex flex-wrap align-center ga-2">
+            <div v-if="assistant.available && !run && !c!.scan" class="d-flex flex-wrap align-center ga-2">
                 <v-btn variant="tonal" color="primary" size="small" class="text-none" prepend-icon="mdi-star-four-points-outline" @click="askAboutBriefing">
                     Ask about this briefing
                 </v-btn>
@@ -46,6 +47,16 @@
 
             <p v-if="c!.nothingNewLine" class="say">{{ c!.nothingNewLine }}</p>
             <p v-if="c!.summary" class="say">{{ c!.summary }}</p>
+
+            <template v-if="c!.scan">
+                <ScanBriefing :scan="c!.scan">
+                    <template #marks>
+                        <UsefulButtons label="Were these useful?" :value="marks[SIGNALS_ITEM]" :saving="savingMark(SIGNALS_ITEM)" :busy="!!marking" @mark="mark(SIGNALS_ITEM, $event)" />
+                    </template>
+                </ScanBriefing>
+                <p v-if="markError?.item === SIGNALS_ITEM" class="text-body-2 text-error" role="alert">{{ markError.text }}</p>
+                <v-btn variant="outlined" class="text-none align-self-start" to="/markets/scanners">Open your scanners</v-btn>
+            </template>
 
             <!-- A topic's update: code found each item, and checked the assistant's words and quotes against it -->
             <template v-if="run">
@@ -314,7 +325,8 @@
                 </p>
                 <p v-if="writingLine" class="dim">{{ writingLine }}</p>
                 <p v-if="c!.sources.length" class="dim">Sources: {{ andList(c!.sources) }}.</p>
-                <p class="dim">Moves and news are matched by date only. Nothing here says why a price moved. Facts, not advice.</p>
+                <p v-if="c!.scan" class="dim">Past results don’t predict future ones. Facts, not advice.</p>
+                <p v-else class="dim">Moves and news are matched by date only. Nothing here says why a price moved. Facts, not advice.</p>
                 <p v-if="c!.fredNotice" class="dim">
                     This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
                 </p>
@@ -350,6 +362,7 @@ const notFound = ref(false)
 const title = computed(() => {
   if (!c.value) return 'Market briefing'
   if (run.value) return b.value!.kind === 'topic-preview' ? `Preview: ${run.value.title}` : `${run.value.title}, ${dayLabel(c.value.date)}`
+  if (b.value!.kind === 'scan') return `Scanner briefing, ${dayLabel(c.value.date)}`
   if (b.value!.kind === 'alert') return `Alert, ${dayLabel(c.value.date)}`
   return b.value!.kind === 'preview' ? `Today’s briefing, ${dayLabel(c.value.date)}` : `Market briefing, ${dayLabel(c.value.date)}`
 })
@@ -368,6 +381,13 @@ const subLine = computed(() => {
       : content.topic.forDigest ? 'In your digest, and on this page.'
       : 'On this page.'
     return [how, content.topic.covers].filter(Boolean).join(' ')
+  }
+  if (page.kind === 'scan') {
+    const sent = page.state === 'sent' && page.deliveredAt ? `Emailed ${when(page.deliveredAt)}.`
+      : page.state === 'unknown' ? 'The email may not have arrived.'
+      : page.state === 'ready' || page.state === 'sending' ? 'Waiting to be emailed.'
+      : 'Not emailed.'
+    return `${sent} As it was that night: your scanners’ page has where each signal stands now.`
   }
   if (page.kind === 'alert') {
     const sent = page.state === 'sent' && page.deliveredAt ? `Emailed ${when(page.deliveredAt)}.`
