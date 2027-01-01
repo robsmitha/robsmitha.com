@@ -40,7 +40,7 @@ export type PastBriefing = {
   /** For its page; null when it has none (a quiet day, or one never built) */
   id: string | null
   /** A topic's update (Phase 5) is 'topic'; its preview, shown once, 'topic-preview' */
-  kind: 'digest' | 'preview' | 'alert' | 'topic' | 'topic-preview'
+  kind: 'digest' | 'preview' | 'alert' | 'topic' | 'topic-preview' | 'scan'
   /** A topic's update: "{the topic's id}:{when}" */
   period: string
   /** The New York date it's for, yyyy-mm-dd */
@@ -130,6 +130,12 @@ export type BriefingSettings = {
   quietTo: string
   quietFromChoices: string[]
   quietToChoices: string[]
+  /** The night's scanner results by email, at 9 PM or once the scan is done (docs/scanner-email-plan.md). Missing from a host from before it. */
+  scansOn?: boolean
+  /** Scanners run for this site */
+  scansAvailable?: boolean
+  /** A scanner of the person's is turned on */
+  anyScannerOn?: boolean
   /** Alerts emailed today, and this month; and this month's held back (past the day's most, or a stock already alerted) */
   alertsToday: number
   monthAlerts: number
@@ -139,7 +145,7 @@ export type BriefingSettings = {
 /** Only what changed is sent: a field left out is left as it is */
 export type SettingsChange = Partial<Pick<BriefingSettings, 'on' | 'emailOn' | 'days' | 'sendAt' | 'sections' | 'length' | 'nothingNewLine'
   | 'showAmounts' | 'holdingMovePercent' | 'watchMovePercent' | 'insiderMinDollars' | 'insiderMinPercent' | 'stockLimitPercent'
-  | 'aiWriting' | 'monthlyLimit' | 'alertsOn' | 'alertKinds' | 'alertsPerDay' | 'quietFrom' | 'quietTo'>>
+  | 'aiWriting' | 'monthlyLimit' | 'alertsOn' | 'alertKinds' | 'alertsPerDay' | 'quietFrom' | 'quietTo' | 'scansOn'>>
 
 export type BriefingLine = {
   key: string
@@ -210,6 +216,42 @@ export type BriefingContent = {
   signals?: SignalsBlock | null
   /** The person's own checks that were met, and days to look again */
   reasons?: { items: { symbol: string, text: string }[] } | null
+  /** A scanner briefing: what the night's scan found, as the email had it */
+  scan?: ScanBriefing | null
+}
+
+/** Every word and figure is the server's. tone: 'wrong', 'now' or 'target'. */
+export type ScanBriefing = {
+  day: string
+  /** "Monday, January 11, 2027, from today's closing prices" */
+  when: string
+  /** A night with nothing new and nothing closed */
+  quiet: string | null
+  lookTitle: string
+  look: { lead: string, detail: string, noteSymbol: string | null }[]
+  newTitle: string
+  new: {
+    signalId: number
+    symbol: string
+    name: string | null
+    held: boolean
+    about: string
+    found: string
+    /** From the lowest price to the highest */
+    levels: { label: string, price: string, note: string, tone: string }[]
+    /** How far the middle price is between the other two, in percent */
+    at: number
+    rows: { label: string, text: string }[]
+  }[]
+  moreNew: number
+  openTitle: string
+  open: { signalId: number, symbol: string, scanner: string, change: string, prices: string | null, stand: string, tone: string, detail: string }[]
+  moreOpen: number
+  closedTitle: string
+  closed: { signalId: number, symbol: string, scanner: string, result: string, market: string | null, what: string }[]
+  moreClosed: number
+  market: string | null
+  checked: string
 }
 
 export type SignalsBlock = {
@@ -482,6 +524,7 @@ export const pastLine = (p: PastBriefing, topicTitle?: string | null) => {
   const at = p.deliveredAt ? newYorkTime(p.deliveredAt) : null
   if (p.kind === 'preview') return { what: `Seen on the page · ${updates}`, how: at ? `Built ${at}` : 'Built' }
   if (p.kind === 'alert') return alertLine(p, at)
+  if (p.kind === 'scan') return scanLine(p, at)
   if (p.kind === 'topic' || p.kind === 'topic-preview') return topicLine(p, at, topicTitle)
   switch (p.state) {
     case 'sent': return { what: `Digest · ${updates}`, how: `Emailed ${at}` }
@@ -507,6 +550,21 @@ const topicLine = (p: PastBriefing, at: string | null, title?: string | null) =>
     case 'failed': return { what: name, how: 'Couldn’t be made' }
     case 'building': return { what: name, how: 'Being made' }
     default: return { what, how: p.reason === 'page-only' ? 'On this page' : reasonLine(p.reason) ?? 'On this page' }
+  }
+}
+
+/** A night's scanner results: emailed, or why not. What one that didn't go had to say comes in the next digest. */
+const scanLine = (p: PastBriefing, at: string | null) => {
+  const what = `Scanners · ${p.items === 0 ? 'no new signals' : p.items === 1 ? '1 new signal' : `${p.items} new signals`}`
+  switch (p.state) {
+    case 'sent': return { what, how: `Emailed ${at}` }
+    case 'unknown': return { what, how: 'The email may not have arrived' }
+    case 'late': return { what, how: 'Not emailed: the market had opened' }
+    case 'failed': return { what: 'Scanners', how: 'Couldn’t be made' }
+    case 'building': return { what: 'Scanners', how: 'Being made' }
+    case 'skipped': return p.reason === 'nothing-new' ? { what: 'Scanners', how: 'No scanner was on' }
+      : { what, how: p.reason === 'turned-off' ? 'Turned off before it was sent' : 'Not emailed' }
+    default: return { what, how: 'Waiting to be sent' }
   }
 }
 
