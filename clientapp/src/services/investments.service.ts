@@ -78,6 +78,8 @@ export type Investments = {
   /** How often to refresh while the page is open; null while the market is closed */
   refreshAfterSeconds: number | null
   providerDown: boolean
+  /** The stocks the person wrote a reason for; missing from a host from before notes */
+  reasonsWritten?: string[]
 }
 
 export type WatchRow = {

@@ -61,7 +61,7 @@ meta:
                 <div class="panel-head">
                     <h2 id="holdings">Holdings</h2>
                 </div>
-                <HoldingsTable :holdings="d.holdings" :waiting-for-ranges="d.pending.includes('ranges')" />
+                <HoldingsTable :holdings="d.holdings" :waiting-for-ranges="d.pending.includes('ranges')" :reasons="d.reasonsWritten" />
             </section>
 
             <section v-if="d.other.length" class="panel" aria-labelledby="other">

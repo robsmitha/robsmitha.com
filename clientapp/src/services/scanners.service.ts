@@ -196,6 +196,19 @@ export type Backtest = {
   /** Why a backtest says less than it looks: always shown with it */
   biases: string[]
   readAs: string
+  /** The matches by what could be known about the company that day; null when none was looked up */
+  byFact?: FactSplit[] | null
+}
+
+/** Signals with one kind of fact against them the night they fired, and without */
+export type FactSplit = {
+  kind: string
+  against: ScanRecord
+  without: ScanRecord
+  /** Live only: whether there is enough to say the fact tells signals apart */
+  verdict?: string
+  /** Backtest only: matches where the fact couldn't be looked up, in neither */
+  notRead?: number
 }
 
 /** One scanner, every live signal it has fired, newest first, and its backtest */
@@ -210,6 +223,10 @@ export type ScannerPage = {
   byContext?: { contradicted: ScanRecord, supported: ScanRecord, neither: ScanRecord, explain: string } | null
   /** The live record of signals the assistant read the night they fired, by whether it labelled anything against them; null until one was read */
   byReading?: { contradicted: ScanRecord, notContradicted: ScanRecord, explain: string } | null
+  /** The live record split by short interest and by company quality; null until one of them was read for a signal */
+  byFact?: FactSplit[] | null
+  /** When a fact may become a filter, shown with either split */
+  byFactExplain?: string | null
   notice: string
 }
 

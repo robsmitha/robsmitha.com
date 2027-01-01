@@ -148,6 +148,11 @@
                         </div>
                         <p class="dim">{{ page.byReading.explain }}</p>
                     </template>
+                    <template v-if="page.byFact?.length">
+                        <h3 class="mt-4">By what was known about the company</h3>
+                        <FactSplits :splits="page.byFact" />
+                        <p class="dim">{{ page.byFactExplain }}</p>
+                    </template>
                 </section>
             </div>
 
@@ -194,6 +199,12 @@
                             <small>{{ skipped.join(' · ') }}</small>
                         </div>
                     </div>
+
+                    <template v-if="bt.byFact?.length">
+                        <h3 class="mt-4">Backtest matches, by what was known about the company that day</h3>
+                        <FactSplits :splits="bt.byFact" />
+                        <p class="dim">{{ page.byFactExplain }}</p>
+                    </template>
 
                     <h3 class="mt-4">What this can’t tell you</h3>
                     <ul class="rule limits">

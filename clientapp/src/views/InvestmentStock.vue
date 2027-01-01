@@ -62,6 +62,9 @@
                 In {{ p.accounts.map(a => `${a.name}${a.mask ? ` ••${a.mask}` : ''} (${shares(a.shares)})`).join(', ') }}
             </p>
 
+            <EarningsPreviewPanel v-if="d.kind === 'stock'" :key="`report-${d.symbol}`" :symbol="d.symbol" :expecting="reportNear" />
+            <StockNotePanel :key="`note-${d.symbol}`" :symbol="d.symbol" :owned="!!p" :watching="d.watching" />
+
             <section class="panel" aria-labelledby="closes">
                 <div class="panel-head">
                     <h2 id="closes">Price history</h2>
@@ -353,6 +356,12 @@ const rangeNote = computed(() => {
     if (cost == null) return where
     if (r.costAt != null) return `${where} The thin line is your average cost, ${money(cost)}.`
     return `${where} Your average cost, ${money(cost)}, is ${cost < r.low ? 'below the low' : 'above the high'}.`
+})
+
+/** A report within two weeks, which its panel covers: worth a skeleton while that loads */
+const reportNear = computed(() => {
+    const next = d.value?.nextReport?.date
+    return !!next && Math.abs(dayNumber(next) - dayNumber(d.value!.market.sessionDate)) <= 14
 })
 
 const hourText = computed(() => {

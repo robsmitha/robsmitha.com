@@ -219,6 +219,43 @@
                 </section>
             </template>
 
+            <!-- The person's own checks and days to look again. Code wrote each line; what they typed stays on the stock's page. -->
+            <section v-if="c!.reasons?.items.length" id="item-192" class="panel" aria-labelledby="your-reasons">
+                <div class="panel-head">
+                    <h2 id="your-reasons">Your reasons</h2>
+                    <UsefulButtons label="Was this useful?" :value="marks[REASONS_ITEM]" :saving="savingMark(REASONS_ITEM)" :busy="!!marking" @mark="mark(REASONS_ITEM, $event)" />
+                </div>
+                <p v-if="markError?.item === REASONS_ITEM" class="text-body-2 text-error" role="alert">{{ markError.text }}</p>
+                <div v-for="(r, i) in c!.reasons.items" :key="i" class="ln">
+                    <span>{{ r.text }}</span>
+                    <router-link :to="stockPath(r.symbol)" class="text-no-wrap">See what you wrote ›</router-link>
+                </div>
+            </section>
+
+            <!-- Last night's scanner signals, and ones that closed. The order isn't a ranking. -->
+            <section v-if="c!.signals" id="item-191" class="panel" aria-labelledby="signals">
+                <div class="panel-head">
+                    <h2 id="signals">Scanner signals</h2>
+                    <UsefulButtons
+                        v-if="c!.signals.new.length || c!.signals.closed.length" label="Were these useful?" :value="marks[SIGNALS_ITEM]"
+                        :saving="savingMark(SIGNALS_ITEM)" :busy="!!marking" @mark="mark(SIGNALS_ITEM, $event)"
+                    />
+                </div>
+                <p v-if="markError?.item === SIGNALS_ITEM" class="text-body-2 text-error" role="alert">{{ markError.text }}</p>
+                <p v-if="c!.signals.note">{{ c!.signals.note }}</p>
+                <template v-for="part in signalParts" :key="part.title">
+                    <h3>{{ part.title }}</h3>
+                    <div v-for="s in part.items" :key="s.signalId" class="ln">
+                        <router-link :to="signalPath(s.signalId)">{{ s.text }}</router-link>
+                    </div>
+                    <p v-if="part.more" class="dim">And {{ part.more }} more on your scanners’ page.</p>
+                </template>
+                <p class="dim">
+                    <template v-if="c!.signals.new.length || c!.signals.closed.length">The order isn’t a ranking. A signal is a rule that matched, not advice. </template>
+                    <router-link to="/markets/scanners">Open your scanners</router-link>
+                </p>
+            </section>
+
             <!-- A digest's topic updates, each carried once, linking to its own page -->
             <section v-if="c!.topicUpdates?.length" class="panel" aria-labelledby="your-topics">
                 <div class="panel-head"><h2 id="your-topics">Your topics</h2></div>
@@ -291,10 +328,11 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { money, moveClass, signedPercent } from '@/composables/budgetFormat'
 import service, {
-  TOPIC_MARKS, type BriefingItem, type BriefingMark, type BriefingPage, briefingPath, dayLabel, headlineHref, newYorkDay, newYorkTime, pastLine, safeHref,
+  REASONS_ITEM, SIGNALS_ITEM, TOPIC_MARKS, type BriefingItem, type BriefingMark, type BriefingPage, briefingPath, dayLabel, headlineHref, newYorkDay, newYorkTime, pastLine, safeHref,
   topicHref,
 } from '@/services/briefings.service'
 import { stockPath } from '@/services/investments.service'
+import { signalPath } from '@/services/scanners.service'
 import { type BriefingFocus, useAssistantStore } from '@/store/assistant'
 import { messageOf } from '@/store/briefings'
 
@@ -377,12 +415,19 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const shares = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${n === 1 ? 'share' : 'shares'}`
 const andList = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')}${parts.length > 2 ? ',' : ''} and ${parts[parts.length - 1]}`
 
+const signalParts = computed(() => {
+  const s = c.value?.signals
+  return s ? [{ title: 'New', items: s.new, more: s.moreNew }, { title: 'Closed', items: s.closed, more: s.moreClosed }].filter(x => x.items.length) : []
+})
+
 // ---- Useful and Not useful
 
 /** The person's marks, by item number; a tap shows at once */
 const marks = ref<Record<number, boolean>>({})
 /** The mark being saved: only its button spins, and the others wait */
 const marking = ref<{ item: number, useful: boolean } | null>(null)
+/** The choice being saved for one block, for its button's spinner */
+const savingMark = (item: number) => marking.value?.item === item ? marking.value.useful : null
 const markError = ref<{ item: number, text: string } | null>(null)
 
 const marksFrom = (list: BriefingMark[]): Record<number, boolean> => Object.fromEntries(list.map(m => [m.item, m.useful]))
