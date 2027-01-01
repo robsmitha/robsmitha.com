@@ -1,6 +1,6 @@
 # The scanner email
 
-Status: built, not released (planned as Elysian 0.0.172).
+Status: released as Elysian 0.0.172 on January 1, 2027.
 
 ## What it is
 
